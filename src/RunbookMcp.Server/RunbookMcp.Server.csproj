@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>RunbookMcp.Server</RootNamespace>
+    <AssemblyName>runbook-mcp</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Official MCP C# SDK. "*-*" takes the newest version on first restore because the SDK
+      moves quickly. After your first successful build, pin the version you got
+      (see obj/project.assets.json or `dotnet list package`) so builds stay repeatable.
+    -->
+    <PackageReference Include="ModelContextProtocol" Version="*-*" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RunbookMcp.Core\RunbookMcp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

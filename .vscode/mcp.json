@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "msp-runbooks": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "${workspaceFolder}/src/RunbookMcp.Server",
+        "--",
+        "--DataPath",
+        "${workspaceFolder}/data"
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+[
+  { "client": "dental-clinic", "kind": "ticket",  "question": "How did we fix Outlook sync last time? New emails not showing in Outlook but fine on the web.", "expected": "DC-1042" },
+  { "client": "dental-clinic", "kind": "runbook", "question": "What's the backup setup and schedule for the server?", "expected": "dental-backup-setup" },
+  { "client": "dental-clinic", "kind": "runbook", "question": "How do I restore a single deleted file from the NAS?", "expected": "dental-backup-setup" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Intraoral sensor stopped working after Windows updates", "expected": "DC-1088" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "X-rays very slow to open in the imaging software", "expected": "DC-1095" },
+  { "client": "dental-clinic", "kind": "runbook", "question": "Steps to set up a new operatory PC", "expected": "dental-new-workstation" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Email with large attachment stuck in Outbox", "expected": "DC-1057" },
+  { "client": "law-office",    "kind": "runbook", "question": "Which firewall does the office use, and who has admin access?", "expected": "law-firewall-network" },
+  { "client": "law-office",    "kind": "ticket",  "question": "Remote attorney gets sign-in error on VPN", "expected": "HL-2205" },
+  { "client": "law-office",    "kind": "runbook", "question": "How do I grant a paralegal access to a matter in the DMS?", "expected": "law-document-management" },
+  { "client": "law-office",    "kind": "runbook", "question": "What do we do on an employee's last day to remove access?", "expected": "law-user-offboarding" },
+  { "client": "law-office",    "kind": "ticket",  "question": "Document opens read-only and the partner can't edit it", "expected": "HL-2248" },
+  { "client": "law-office",    "kind": "ticket",  "question": "Court e-filing website blocked at the office", "expected": "HL-2213" },
+  { "client": "law-office",    "kind": "runbook", "question": "Guest wifi password for visitors", "expected": "law-firewall-network" }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "dental-clinic",
+    "name": "Bright Smile Dental",
+    "description": "Two-dentist practice, 9 staff, one office. Microsoft 365, imaging software on a local server."
+  },
+  {
+    "id": "law-office",
+    "name": "Harper & Lane Law",
+    "description": "Law firm, 14 staff, main office plus remote attorneys. Microsoft 365, document management system, strict access control."
+  }
+]
