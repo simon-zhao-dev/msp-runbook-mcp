@@ -12,5 +12,18 @@
   { "client": "law-office",    "kind": "runbook", "question": "What do we do on an employee's last day to remove access?", "expected": "law-user-offboarding" },
   { "client": "law-office",    "kind": "ticket",  "question": "Document opens read-only and the partner can't edit it", "expected": "HL-2248" },
   { "client": "law-office",    "kind": "ticket",  "question": "Court e-filing website blocked at the office", "expected": "HL-2213" },
-  { "client": "law-office",    "kind": "runbook", "question": "Guest wifi password for visitors", "expected": "law-firewall-network" }
+  { "client": "law-office",    "kind": "runbook", "question": "Guest wifi password for visitors", "expected": "law-firewall-network" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Reception phones aren't ringing when patients call", "expected": "DC-1011" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Someone clicked a link in a fake invoice email and typed their password", "expected": "DC-1020" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Practice software shows an error on startup after it was updated", "expected": "DC-1029" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Office manager saved over a spreadsheet and needs yesterday's copy back", "expected": "DC-1036" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Sensor image capture hangs partway through", "expected": "DC-1115" },
+  { "client": "dental-clinic", "kind": "ticket",  "question": "Battery alarm going off in the server cupboard", "expected": "DC-1076" },
+  { "client": "dental-clinic", "kind": "runbook", "question": "What should be installed on a front desk computer?", "expected": "dental-new-workstation" },
+  { "client": "law-office",    "kind": "ticket",  "question": "Partner typed her password into a phishing DocuSign page", "expected": "HL-2158" },
+  { "client": "law-office",    "kind": "ticket",  "question": "VPN says connected but the DMS and file shares won't load", "expected": "HL-2180" },
+  { "client": "law-office",    "kind": "ticket",  "question": "Laptop is asking for a BitLocker recovery key", "expected": "HL-2152" },
+  { "client": "law-office",    "kind": "ticket",  "question": "Attorney got a new phone and isn't getting MFA prompts", "expected": "HL-2140" },
+  { "client": "law-office",    "kind": "runbook", "question": "What is an ethical wall and how do we check it before granting access?", "expected": "law-document-management" },
+  { "client": "law-office",    "kind": "runbook", "question": "What happens to a departed employee's mailbox after three months?", "expected": "law-user-offboarding" }
 ]
