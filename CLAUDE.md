@@ -53,7 +53,8 @@ sections, tickets), currently `Bm25Index`; v2 hybrid search is meant to plug in 
 - A document's client comes from its **folder name**, never from file contents (`client:` front matter and the
   `client` CSV column are ignored), so mislabeled data can't leak into another client.
 - Client IDs and runbook IDs must match `^[a-z0-9][a-z0-9-]*$`.
-- `ClientIsolationTests` covers this; extend it when adding tools or data paths.
+- `ClientIsolationTests` covers this, including a per-client theory that searches topics shared across clients;
+  extend it when adding tools or data paths. Ticket ID prefixes are unique per client (DC-, HL-, LA-, NB-, RV-).
 
 ## Data format
 
@@ -81,7 +82,6 @@ Raise the threshold as search improves rather than lowering it.
 - **Deliberate:** the doc lists Markdig, YamlDotNet and CsvHelper; the code uses hand-written parsers instead so Core
   has no dependencies. Don't add those packages to "match the doc".
 - **Not done yet (open work):**
-  - 5–10 demo clients (currently 2, with 51 tickets in total)
   - a README demo GIF
 - The doc's "Open questions" (packaging as a `dotnet tool` or Docker image, HTTP transport in v1, how many demo
   clients) are still undecided; ask rather than assume.

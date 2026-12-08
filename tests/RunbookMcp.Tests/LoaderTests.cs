@@ -81,10 +81,12 @@ public class LoaderTests
     }
 
     [Fact]
-    public void Demo_data_loads_both_clients()
+    public void Demo_data_loads_all_clients()
     {
         var kb = TestData.KnowledgeBase;
-        Assert.Equal(new[] { "dental-clinic", "law-office" }, kb.Clients.Select(c => c.Id));
+        Assert.Equal(
+            new[] { "accounting-firm", "construction-company", "dental-clinic", "law-office", "vet-clinic" },
+            kb.Clients.Select(c => c.Id));
     }
 
     [Fact]

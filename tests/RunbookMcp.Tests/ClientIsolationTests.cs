@@ -43,6 +43,33 @@ public class ClientIsolationTests
         Assert.All(law, hit => Assert.StartsWith("HL-", hit.TicketId));
     }
 
+    // Words that appear in several clients' data, so every client's search finds something to leak.
+    private const string SharedTopics =
+        "outlook email backup restore x-ray imaging vpn wifi firewall tablet phishing password printer new hire";
+
+    public static TheoryData<string> AllClients() =>
+        new(TestData.KnowledgeBase.Clients.Select(c => c.Id));
+
+    [Theory]
+    [MemberData(nameof(AllClients))]
+    public void Every_client_sees_only_its_own_runbooks_and_tickets(string clientId)
+    {
+        var client = _kb.GetClient(clientId);
+
+        var runbooks = _kb.SearchRunbooks(clientId, SharedTopics, KnowledgeBase.MaxResultsLimit);
+        Assert.NotEmpty(runbooks);
+        Assert.All(runbooks, hit =>
+        {
+            Assert.StartsWith($"clients/{clientId}/", hit.Path);
+            Assert.True(client.Runbooks.ContainsKey(hit.RunbookId), $"{hit.RunbookId} is not {clientId}'s runbook");
+        });
+
+        var tickets = _kb.FindSimilarTickets(clientId, SharedTopics, KnowledgeBase.MaxResultsLimit);
+        Assert.NotEmpty(tickets);
+        Assert.All(tickets, hit =>
+            Assert.Contains(client.Tickets, t => t.TicketId == hit.TicketId));
+    }
+
     [Fact]
     public void Cannot_read_another_clients_runbook_by_id()
     {

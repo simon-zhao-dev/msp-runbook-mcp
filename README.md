@@ -90,7 +90,8 @@ For a faster start, publish once (`dotnet publish src/RunbookMcp.Server -c Relea
 
 ## Data
 
-Everything in `data/` is **synthetic**: a fictional MSP with two fictional clients.
+Everything in `data/` is **synthetic**: a fictional MSP with five fictional clients
+(dental clinic, law office, accounting firm, construction company, veterinary clinic) and about 100 tickets.
 
 ```
 data/
@@ -112,7 +113,7 @@ Run `dotnet test --logger "console;verbosity=detailed"` to see each question's r
 ## Roadmap
 
 - [x] v1: keyword (BM25) search, client isolation, golden-question evaluation
-- [ ] More clients and tickets in the demo data (5–10 clients)
+- [x] More clients and tickets in the demo data (5 clients, 99 tickets)
 - [ ] v2: hybrid search with embeddings (Ollama locally, Azure OpenAI in the cloud) and pgvector
 - [ ] HTTP transport for remote use
 - [ ] Connectors for MSP ticketing and documentation tools
