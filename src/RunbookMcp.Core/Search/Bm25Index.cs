@@ -4,7 +4,7 @@ namespace RunbookMcp.Core.Search;
 /// A small in-memory BM25 index. Each client gets its own instances, so a search
 /// can only ever see one client's documents.
 /// </summary>
-public sealed class Bm25Index<T>
+public sealed class Bm25Index<T> : ISearchIndex<T>
 {
     private const double K1 = 1.2;
     private const double B = 0.75;
