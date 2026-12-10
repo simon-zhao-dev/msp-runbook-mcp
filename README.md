@@ -112,8 +112,30 @@ another client's results.
 ## Search quality
 
 `tests/RunbookMcp.Tests/golden-questions.json` lists questions with the runbook or ticket that should come back.
-`dotnet test` prints hit@1 and hit@3 and fails if hit@3 drops below the minimum set in `GoldenQuestionTests.cs`.
+`dotnet test` prints hit@1, hit@3 and hit@5 and fails if hit@3 drops below the minimum set in `GoldenQuestionTests.cs`.
 Run `dotnet test --logger "console;verbosity=detailed"` to see each question's result.
+
+## Results
+
+v0.1.0, keyword (BM25) search, 39 golden questions over 5 clients, 99 tickets and 14 runbooks. hit@k is the share of
+questions where the expected runbook or ticket is in the top k results.
+
+| Questions | Count | hit@1 | hit@3 | hit@5 |
+| --- | --- | --- | --- | --- |
+| All | 39 | 85% | 100% | 100% |
+| Wording close to the data | 27 | 100% | 100% | 100% |
+| Deliberately reworded | 12 | 50% | 100% | 100% |
+
+Keyword search finds the right source, but often doesn't rank it first when the technician uses different words. For
+example, "outdated blueprints on his tablet" ranks a lost-tablet ticket above the one about old drawings. That gap is
+what v2's hybrid search should close.
+
+How to read these numbers:
+
+- The set is small, and the questions were written by the same author as the data, so real questions will likely
+  score lower.
+- Each client has only 2 or 3 runbooks and 16 to 26 tickets, so a top-3 hit is easier here than in a real MSP's data.
+- Runbook questions count as a hit if the right runbook comes back, even if it's a different section.
 
 ## Roadmap
 

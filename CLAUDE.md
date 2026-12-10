@@ -86,6 +86,6 @@ Raise the threshold as search improves rather than lowering it.
 
 ## Notes
 
-- `ModelContextProtocol` is referenced as `Version="*-*"` (floating prerelease); the csproj comment asks to pin it
-  after a successful build.
+- `ModelContextProtocol` is pinned to an exact version so SDK releases can't break the build. The tests don't reference
+  the Server project, so after upgrading it, also run the server (e.g. with the MCP Inspector).
 - Roadmap (README): more demo clients, v2 hybrid search with embeddings + pgvector, HTTP transport, PSA/doc-tool connectors.
