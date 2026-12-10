@@ -8,7 +8,9 @@ and cite the source.
 > Assistant: calls `find_similar_tickets`, finds **DC-1042**, and explains the fix: rebuild the Outlook profile,
 > then re-add the shared mailbox (source: `clients/dental-clinic/runbooks/outlook-sync.md`).
 
-<!-- TODO: add a demo GIF here -->
+![Claude Desktop answers "How did we fix that last time?" using the runbook tools and cites ticket DC-1042 and the Outlook sync runbook](assets/demo.gif)
+
+*Claude Desktop with this server connected. Waiting time is cut.*
 
 ## Why
 
@@ -27,6 +29,9 @@ knowledge searchable by an AI assistant, while keeping each client's data separa
 
 Every search tool **requires a client ID**. An unknown or missing client returns an error, never results from
 all clients.
+
+Isolation applies to each search, not to the whole conversation: an assistant can still search several clients one
+after another and combine the results in one answer.
 
 ## Architecture
 

@@ -81,10 +81,8 @@ Raise the threshold as search improves rather than lowering it.
 
 - **Deliberate:** the doc lists Markdig, YamlDotNet and CsvHelper; the code uses hand-written parsers instead so Core
   has no dependencies. Don't add those packages to "match the doc".
-- **Not done yet (open work):**
-  - a README demo GIF
-- The doc's "Open questions" (packaging as a `dotnet tool` or Docker image, HTTP transport in v1, how many demo
-  clients) are still undecided; ask rather than assume.
+- The doc's "Open questions" about packaging (`dotnet tool` or Docker image) and HTTP transport in v1 are still
+  undecided; ask rather than assume. Demo clients: settled at 5.
 
 ## Notes
 
