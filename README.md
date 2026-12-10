@@ -55,7 +55,7 @@ All logic lives in `RunbookMcp.Core`, so the same library can later power a web 
 Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-git clone <your-repo-url> msp-runbook-mcp
+git clone https://github.com/simon-zhao-dev/msp-runbook-mcp.git
 cd msp-runbook-mcp
 dotnet build
 dotnet test

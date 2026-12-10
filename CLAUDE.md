@@ -5,8 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 A C# (.NET 10) MCP server that lets AI assistants search an MSP's runbooks and past tickets, **scoped to one client**,
-and cite the source. Transport is stdio. The full v1 design (scope, data model, search approach, milestones) is in
-`docs/Design MSP Runbook MCP Server (C#).md`.
+and cite the source. Transport is stdio.
 
 ## Commands
 
@@ -77,7 +76,8 @@ Raise the threshold as search improves rather than lowering it.
 
 ## Design doc vs. code
 
-`docs/Design MSP Runbook MCP Server (C#).md` is the v1 plan, not a spec of the current code. Differences:
+The v1 design doc is private: `docs/` is gitignored, so it exists only on the maintainer's machine. Don't commit it or
+link to it from public files. Where it's available, treat it as the v1 plan, not a spec of the current code:
 
 - **Deliberate:** the doc lists Markdig, YamlDotNet and CsvHelper; the code uses hand-written parsers instead so Core
   has no dependencies. Don't add those packages to "match the doc".
