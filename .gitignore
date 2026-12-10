@@ -9,3 +9,4 @@ TestResults/
 .DS_Store
 appsettings.Development.json
 .env
+docs/
