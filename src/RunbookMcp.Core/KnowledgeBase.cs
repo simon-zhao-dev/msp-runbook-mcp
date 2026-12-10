@@ -166,9 +166,10 @@ public sealed class ClientPartition
 
     public List<Ticket> Tickets { get; } = [];
 
-    public Bm25Index<(Runbook Runbook, RunbookSection Section)> RunbookIndex { get; } = new();
+    public ISearchIndex<(Runbook Runbook, RunbookSection Section)> RunbookIndex { get; } =
+        new Bm25Index<(Runbook Runbook, RunbookSection Section)>();
 
-    public Bm25Index<Ticket> TicketIndex { get; } = new();
+    public ISearchIndex<Ticket> TicketIndex { get; } = new Bm25Index<Ticket>();
 
     public static ClientPartition Load(ClientInfo info, string clientFolder, string dataRoot)
     {

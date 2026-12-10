@@ -8,7 +8,9 @@ and cite the source.
 > Assistant: calls `find_similar_tickets`, finds **DC-1042**, and explains the fix: rebuild the Outlook profile,
 > then re-add the shared mailbox (source: `clients/dental-clinic/runbooks/outlook-sync.md`).
 
-<!-- TODO: add a demo GIF here -->
+![Claude Desktop answers "How did we fix that last time?" using the runbook tools and cites ticket DC-1042 and the Outlook sync runbook](assets/demo.gif)
+
+*Claude Desktop with this server connected. Waiting time is cut.*
 
 ## Why
 
@@ -27,6 +29,9 @@ knowledge searchable by an AI assistant, while keeping each client's data separa
 
 Every search tool **requires a client ID**. An unknown or missing client returns an error, never results from
 all clients.
+
+Isolation applies to each search, not to the whole conversation: an assistant can still search several clients one
+after another and combine the results in one answer.
 
 ## Architecture
 
@@ -90,7 +95,8 @@ For a faster start, publish once (`dotnet publish src/RunbookMcp.Server -c Relea
 
 ## Data
 
-Everything in `data/` is **synthetic**: a fictional MSP with two fictional clients.
+Everything in `data/` is **synthetic**: a fictional MSP with five fictional clients
+(dental clinic, law office, accounting firm, construction company, veterinary clinic) and about 100 tickets.
 
 ```
 data/
@@ -106,13 +112,35 @@ another client's results.
 ## Search quality
 
 `tests/RunbookMcp.Tests/golden-questions.json` lists questions with the runbook or ticket that should come back.
-`dotnet test` prints hit@1 and hit@3 and fails if hit@3 drops below the minimum set in `GoldenQuestionTests.cs`.
+`dotnet test` prints hit@1, hit@3 and hit@5 and fails if hit@3 drops below the minimum set in `GoldenQuestionTests.cs`.
 Run `dotnet test --logger "console;verbosity=detailed"` to see each question's result.
+
+## Results
+
+v0.1.0, keyword (BM25) search, 39 golden questions over 5 clients, 99 tickets and 14 runbooks. hit@k is the share of
+questions where the expected runbook or ticket is in the top k results.
+
+| Questions | Count | hit@1 | hit@3 | hit@5 |
+| --- | --- | --- | --- | --- |
+| All | 39 | 85% | 100% | 100% |
+| Wording close to the data | 27 | 100% | 100% | 100% |
+| Deliberately reworded | 12 | 50% | 100% | 100% |
+
+Keyword search finds the right source, but often doesn't rank it first when the technician uses different words. For
+example, "outdated blueprints on his tablet" ranks a lost-tablet ticket above the one about old drawings. That gap is
+what v2's hybrid search should close.
+
+How to read these numbers:
+
+- The set is small, and the questions were written by the same author as the data, so real questions will likely
+  score lower.
+- Each client has only 2 or 3 runbooks and 16 to 26 tickets, so a top-3 hit is easier here than in a real MSP's data.
+- Runbook questions count as a hit if the right runbook comes back, even if it's a different section.
 
 ## Roadmap
 
 - [x] v1: keyword (BM25) search, client isolation, golden-question evaluation
-- [ ] More clients and tickets in the demo data (5–10 clients)
+- [x] More clients and tickets in the demo data (5 clients, 99 tickets)
 - [ ] v2: hybrid search with embeddings (Ollama locally, Azure OpenAI in the cloud) and pgvector
 - [ ] HTTP transport for remote use
 - [ ] Connectors for MSP ticketing and documentation tools

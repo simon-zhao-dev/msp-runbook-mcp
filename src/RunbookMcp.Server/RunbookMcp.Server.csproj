@@ -7,12 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!--
-      Official MCP C# SDK. "*-*" takes the newest version on first restore because the SDK
-      moves quickly. After your first successful build, pin the version you got
-      (see obj/project.assets.json or `dotnet list package`) so builds stay repeatable.
-    -->
-    <PackageReference Include="ModelContextProtocol" Version="*-*" />
+    <!-- Official MCP C# SDK. Pinned so a new SDK release can't break the build; upgrade on purpose. -->
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
   </ItemGroup>
 
