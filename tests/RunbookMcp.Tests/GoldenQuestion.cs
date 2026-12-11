@@ -11,7 +11,7 @@ public enum Wording
 }
 
 /// <summary>A question and the one runbook or ticket that should come back, from golden-questions.json.</summary>
-public sealed record GoldenQuestion
+public sealed record GoldenQuestion : ISearchQuestion
 {
     // "required" makes a missing label fail to load instead of silently counting as Close.
     public required string Client { get; init; }
