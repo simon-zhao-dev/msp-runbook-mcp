@@ -4,7 +4,10 @@ An [MCP](https://modelcontextprotocol.io) server in C# that lets AI assistants (
 VS Code, or any MCP client) search a managed service provider's runbooks and past tickets, **scoped to one client**,
 and cite the source.
 
-**Article:** [How I measured whether my MCP server finds the right answer](https://simon-zhao-dev.hashnode.dev/measuring-mcp-server-search-quality), on the design, the test set and the search results.
+**Articles:**
+
+- [How I measured whether my MCP server finds the right answer](https://simon-zhao-dev.hashnode.dev/measuring-mcp-server-search-quality), on the design, the test set and the search results.
+- [Keyword vs. Embeddings vs. Hybrid Search in C# (.NET)](https://simon-zhao-dev.hashnode.dev/hybrid-search-vs-embeddings-mcp-server), on adding hybrid search and comparing the three methods.
 
 > Technician: "How did we fix Outlook sync for the dental clinic last time?"
 > Assistant: calls `find_similar_tickets`, finds **DC-1042**, and explains the fix: rebuild the Outlook profile,
