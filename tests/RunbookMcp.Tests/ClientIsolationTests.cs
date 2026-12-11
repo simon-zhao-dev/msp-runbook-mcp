@@ -167,4 +167,41 @@ public class ClientIsolationTests
         Assert.Throws<ClientAccessException>(() => kb.SearchRunbooks(client, "printer"));
         Assert.Empty(embedder.Queries);
     }
+
+    // The same checks on the demo data and its real vectors.
+
+    [Theory]
+    [MemberData(nameof(AllClients))]
+    public void Every_golden_question_stays_inside_every_client(string clientId)
+    {
+        var client = TestData.Hybrid.GetClient(clientId);
+
+        // Including questions meant for other clients, whose best match is in another client's data.
+        foreach (var question in GoldenQuestion.LoadAll().Select(q => q.Question))
+        {
+            var runbooks = TestData.Hybrid.SearchRunbooks(clientId, question, KnowledgeBase.MaxResultsLimit);
+            Assert.NotEmpty(runbooks);
+            Assert.All(runbooks, hit =>
+            {
+                Assert.StartsWith($"clients/{clientId}/", hit.Path);
+                Assert.True(client.Runbooks.ContainsKey(hit.RunbookId), $"{hit.RunbookId} is not {clientId}'s runbook");
+            });
+
+            var tickets = TestData.Hybrid.FindSimilarTickets(clientId, question, KnowledgeBase.MaxResultsLimit);
+            Assert.NotEmpty(tickets);
+            Assert.All(tickets, hit => Assert.Contains(client.Tickets, t => t.TicketId == hit.TicketId));
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-client")]
+    public void Hybrid_rejects_missing_and_unknown_clients(string? client)
+    {
+        var question = GoldenQuestion.LoadAll()[0].Question;
+
+        Assert.Throws<ClientAccessException>(() => TestData.Hybrid.SearchRunbooks(client, question));
+        Assert.Throws<ClientAccessException>(() => TestData.Hybrid.FindSimilarTickets(client, question));
+    }
 }
