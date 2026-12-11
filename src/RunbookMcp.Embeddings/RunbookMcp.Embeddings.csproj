@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>RunbookMcp.Embeddings</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Pinned, like the MCP SDK. Keep the abstractions at the version the MCP SDK uses, so the server loads only one. -->
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" />
+    <PackageReference Include="OllamaSharp" Version="5.5.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RunbookMcp.Core\RunbookMcp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

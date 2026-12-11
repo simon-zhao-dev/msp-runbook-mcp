@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>RunbookMcp.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Development commands. They're separate from the server because its stdout carries the MCP protocol. -->
+  <ItemGroup>
+    <ProjectReference Include="..\RunbookMcp.Core\RunbookMcp.Core.csproj" />
+    <ProjectReference Include="..\RunbookMcp.Embeddings\RunbookMcp.Embeddings.csproj" />
+  </ItemGroup>
+
+</Project>

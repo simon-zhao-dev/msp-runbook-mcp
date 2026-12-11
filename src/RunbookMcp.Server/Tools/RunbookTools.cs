@@ -9,7 +9,7 @@ namespace RunbookMcp.Server.Tools;
 /// The MCP tools. Kept thin on purpose: all logic lives in RunbookMcp.Core so the same
 /// library can later power the web app and Teams bot.
 /// Errors come back as {"error": "..."} so the assistant can read them and recover
-/// (for example, by calling list_clients).
+/// (for example, by calling list_clients), or tell the user that the embedding service is down.
 /// </summary>
 [McpServerToolType]
 public static class RunbookTools
@@ -22,7 +22,7 @@ public static class RunbookTools
         JsonSerializer.Serialize(knowledgeBase.Clients, Json);
 
     [McpServerTool(Name = "search_runbooks")]
-    [Description("Searches one client's runbooks (procedures, setup notes, network details) and returns the best-matching sections with a short excerpt and file path to cite. Use for 'how do we...' or 'what is the setup for...' questions. Follow up with get_runbook_section for full text.")]
+    [Description("Searches one client's runbooks (procedures, setup notes, network details) and returns the best-matching sections with a short excerpt and file path to cite. Use for 'how do we...' or 'what is the setup for...' questions. Follow up with get_runbook_section for full text. Scores only compare results within one search. Results can include weak matches, so check that they fit the question.")]
     public static string SearchRunbooks(
         KnowledgeBase knowledgeBase,
         [Description("Client ID from list_clients, e.g. 'dental-clinic'. Required.")] string client,
@@ -40,7 +40,7 @@ public static class RunbookTools
         Run(() => knowledgeBase.GetRunbookSection(client, runbook_id, section));
 
     [McpServerTool(Name = "find_similar_tickets")]
-    [Description("Finds past tickets for one client that look like a new problem, including how each was resolved. Use first when the technician describes a new issue or asks how something was fixed before.")]
+    [Description("Finds past tickets for one client that look like a new problem, including how each was resolved. Use first when the technician describes a new issue or asks how something was fixed before. Scores only compare results within one search. Results can include weak matches, so check that they fit the question.")]
     public static string FindSimilarTickets(
         KnowledgeBase knowledgeBase,
         [Description("Client ID from list_clients. Required.")] string client,
@@ -54,8 +54,14 @@ public static class RunbookTools
         {
             return JsonSerializer.Serialize(action(), Json);
         }
-        catch (ClientAccessException ex)
+        catch (Exception ex) when (ex is ClientAccessException or SearchUnavailableException)
         {
+            if (ex.InnerException is { } cause)
+            {
+                // The assistant gets the short message; the real cause goes to the log (stderr, never stdout).
+                Console.Error.WriteLine($"{ex.Message} Cause: {cause.Message}");
+            }
+
             return JsonSerializer.Serialize(new { error = ex.Message }, Json);
         }
     }
