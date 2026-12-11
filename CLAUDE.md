@@ -69,7 +69,7 @@ of the heading (`get_runbook_section` matches exact slug, then substring). All d
 
 ## Search quality gate
 
-`tests/RunbookMcp.Tests/golden-questions.json` lists `{client, kind: "ticket"|"runbook", question, expected}`.
+`tests/RunbookMcp.Tests/golden-questions.json` lists `{client, kind: "ticket"|"runbook", wording: "close"|"reworded", question, expected}`.
 `GoldenQuestionTests` fails if hit@3 drops below `MinimumHitAt3` (0.85). When changing tokenizer, boosting or
 ranking, run tests with the detailed logger and compare hit@1/hit@3/hit@5; when adding demo data, add golden questions for it.
 Raise the threshold as search improves rather than lowering it.
