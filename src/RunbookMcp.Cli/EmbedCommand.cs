@@ -1,4 +1,3 @@
-using System.Text.Json;
 using RunbookMcp.Core;
 using RunbookMcp.Core.Loading;
 using RunbookMcp.Core.Search;
@@ -28,27 +27,18 @@ public static class EmbedCommand
             Report(client.Id, update);
         }
 
-        // The golden questions belong to this repo's data folder; other data folders don't have them.
-        var questionsFile = Path.Combine(dataRoot, "..", "tests", "RunbookMcp.Tests", "golden-questions.json");
+        var questionsFile = GoldenQuestionsFile.PathFor(dataRoot);
         if (File.Exists(questionsFile))
         {
             var update = await EmbeddingCacheUpdater.UpdateAsync(
                 Path.ChangeExtension(questionsFile, ".embeddings.jsonl"),
                 EmbeddingCacheHeader.ForQueries(model, service.ModelDigest),
-                ReadQuestions(questionsFile),
+                GoldenQuestionsFile.Read(questionsFile).Select(q => EmbeddingItem.ForQuery(q.Question)).ToList(),
                 // Embedded one at a time, exactly as the server embeds a live query.
                 texts => Task.FromResult<IReadOnlyList<float[]>>(texts.Select(service.EmbedQuery).ToList()),
                 force);
             Report("golden questions", update);
         }
-    }
-
-    private static List<EmbeddingItem> ReadQuestions(string path)
-    {
-        using var json = JsonDocument.Parse(File.ReadAllText(path));
-        return json.RootElement.EnumerateArray()
-            .Select(q => EmbeddingItem.ForQuery(q.GetProperty("question").GetString()!))
-            .ToList();
     }
 
     private static void Report(string name, EmbeddingCacheUpdate update) =>
