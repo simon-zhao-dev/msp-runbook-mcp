@@ -23,9 +23,10 @@ public static class QuestionFiles
         EmbeddingCache.Load(
             EmbeddingsPathFor(questionsPath),
             EmbeddingCacheHeader.ForQueries(Model, digest: null),
-            ReadQuestionTexts(questionsPath).Select(EmbeddingItem.ForQuery).ToList());
+            Texts(questionsPath).Select(EmbeddingItem.ForQuery).ToList());
 
-    private static List<string> ReadQuestionTexts(string path)
+    /// <summary>The question texts of one set, without its labels, which differ between sets.</summary>
+    public static List<string> Texts(string path)
     {
         using var json = JsonDocument.Parse(File.ReadAllText(path));
         return json.RootElement.EnumerateArray().Select(q => q.GetProperty("question").GetString()!).ToList();
