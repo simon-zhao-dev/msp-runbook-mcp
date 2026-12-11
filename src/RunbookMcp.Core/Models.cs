@@ -58,3 +58,9 @@ public sealed record SectionResult(
 /// The message is safe to show to the AI assistant.
 /// </summary>
 public sealed class ClientAccessException(string message) : Exception(message);
+
+/// <summary>
+/// Thrown when the stored embeddings are missing, damaged or don't match the data.
+/// The message says what is wrong and which command fixes it.
+/// </summary>
+public sealed class EmbeddingCacheException(string message) : Exception(message);
