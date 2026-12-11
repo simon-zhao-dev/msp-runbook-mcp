@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using RunbookMcp.Core;
 using RunbookMcp.Core.Search;
 using RunbookMcp.Embeddings;
@@ -11,40 +10,6 @@ public class EmbeddingServiceTests
 {
     private static readonly Uri Endpoint = new("http://localhost:11434");
     private static readonly EmbeddingModel Model = new("test-model:v1", 2, "document: ", "query: ");
-
-    /// <summary>Answers like Ollama: lists one model, and embeds each text as [length of the text, 1].</summary>
-    private sealed class FakeOllama : HttpMessageHandler
-    {
-        public string InstalledModel { get; init; } = "test-model:v1";
-        public bool Stopped { get; set; }
-        public HttpStatusCode EmbedStatus { get; set; } = HttpStatusCode.OK;
-        public List<string[]> EmbedRequests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            if (Stopped)
-            {
-                throw new HttpRequestException("Connection refused");
-            }
-
-            if (request.RequestUri!.AbsolutePath == "/api/tags")
-            {
-                return Json(new { models = new[] { new { name = InstalledModel, model = InstalledModel, digest = "abc123" } } });
-            }
-
-            Assert.Equal("/api/embed", request.RequestUri.AbsolutePath);
-            var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement;
-            Assert.Equal("test-model:v1", body.GetProperty("model").GetString());
-            var texts = body.GetProperty("input").EnumerateArray().Select(t => t.GetString()!).ToArray();
-            EmbedRequests.Add(texts);
-            return EmbedStatus == HttpStatusCode.OK
-                ? Json(new { model = "test-model:v1", embeddings = texts.Select(t => new float[] { t.Length, 1 }) })
-                : new HttpResponseMessage(EmbedStatus) { Content = new StringContent("""{"error":"model crashed"}""") };
-        }
-
-        private static HttpResponseMessage Json(object body) =>
-            new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body)) };
-    }
 
     private static Task<EmbeddingService> Connect(FakeOllama ollama, EmbeddingModel? model = null) =>
         EmbeddingService.ConnectAsync("ollama", Endpoint, model ?? Model, ollama);
@@ -119,6 +84,32 @@ public class EmbeddingServiceTests
             "Embedding service unavailable; hybrid search can't run. Start Ollama or switch to keyword mode.",
             ex.Message);
         Assert.NotNull(ex.InnerException);
+    }
+
+    [Fact]
+    public async Task A_service_that_hangs_gives_the_same_error_after_the_timeout()
+    {
+        var ollama = new FakeOllama();
+        using var service = await Connect(ollama);
+        service.QueryTimeout = TimeSpan.FromMilliseconds(50);
+        ollama.Hangs = true;
+
+        var search = Task.Run(() => service.EmbedQuery("printer"));
+
+        Assert.Same(search, await Task.WhenAny(search, Task.Delay(TimeSpan.FromSeconds(5))));
+        await Assert.ThrowsAsync<SearchUnavailableException>(() => search);
+    }
+
+    [Fact]
+    public async Task Failing_while_embedding_documents_gives_a_clear_error()
+    {
+        var ollama = new FakeOllama();
+        using var service = await Connect(ollama);
+        ollama.Stopped = true;
+
+        var ex = await Assert.ThrowsAsync<SearchUnavailableException>(() => service.EmbedDocumentsAsync(["one"]));
+
+        Assert.Contains("Connection refused", ex.Message);
     }
 
     [Fact]

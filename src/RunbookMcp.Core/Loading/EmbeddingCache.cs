@@ -26,6 +26,7 @@ public sealed record EmbeddingCacheHeader(string Model, string? Digest, int Dime
 /// </summary>
 public sealed class EmbeddingCache
 {
+    /// <summary>Updates the repo's own data and golden questions. Other data folders need --DataPath.</summary>
     public const string RebuildCommand = "dotnet run --project src/RunbookMcp.Cli -- embed";
 
     private const int MaxIdsInMessage = 10;
@@ -52,35 +53,38 @@ public sealed class EmbeddingCache
     /// to compare with, as in CI, and skips that one check.
     /// </summary>
     public static EmbeddingCache Load(
-        string path, EmbeddingCacheHeader expected, IReadOnlyCollection<EmbeddingItem> items)
+        string path,
+        EmbeddingCacheHeader expected,
+        IReadOnlyCollection<EmbeddingItem> items,
+        string rebuildCommand = RebuildCommand)
     {
-        var cache = Read(path);
+        var cache = Read(path, rebuildCommand);
         var problems = cache.CompareHeader(expected).ToList();
         if (problems.Count == 0)
         {
             problems.AddRange(cache.CompareItems(items));
         }
 
-        return problems.Count == 0 ? cache : throw Error(path, "is out of date", problems);
+        return problems.Count == 0 ? cache : throw Error(path, "is out of date", problems, rebuildCommand);
     }
 
     /// <summary>Reads the file without comparing it with the data. Searching needs <see cref="Load"/> instead.</summary>
-    public static EmbeddingCache Read(string path)
+    public static EmbeddingCache Read(string path, string rebuildCommand = RebuildCommand)
     {
         if (!File.Exists(path))
         {
-            throw Error(path, "doesn't exist", []);
+            throw Error(path, "doesn't exist", [], rebuildCommand);
         }
 
         var lines = File.ReadAllLines(path);
-        var header = ReadLine<EmbeddingCacheHeader>(path, lines, 0);
+        var header = ReadLine<EmbeddingCacheHeader>(path, lines, 0, rebuildCommand);
         var entries = new Dictionary<string, (string Id, float[] Vector)>(StringComparer.Ordinal);
         for (var i = 1; i < lines.Length; i++)
         {
-            var entry = ReadLine<Entry>(path, lines, i);
+            var entry = ReadLine<Entry>(path, lines, i, rebuildCommand);
             if (entry.Vector.Length != header.Dimensions * sizeof(float))
             {
-                throw Damaged(path, i);
+                throw Damaged(path, i, rebuildCommand);
             }
 
             entries[entry.Hash] = (entry.Id, ToFloats(entry.Vector));
@@ -149,26 +153,27 @@ public sealed class EmbeddingCache
     private static string Hash(EmbeddingItem item) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(item.Text)));
 
-    private static TLine ReadLine<TLine>(string path, string[] lines, int index)
+    private static TLine ReadLine<TLine>(string path, string[] lines, int index, string rebuildCommand)
     {
         try
         {
             return JsonSerializer.Deserialize<TLine>(lines.ElementAtOrDefault(index) ?? "", Json)
-                ?? throw Damaged(path, index);
+                ?? throw Damaged(path, index, rebuildCommand);
         }
         catch (JsonException)
         {
-            throw Damaged(path, index);
+            throw Damaged(path, index, rebuildCommand);
         }
     }
 
-    private static EmbeddingCacheException Damaged(string path, int index) =>
-        Error(path, $"is damaged at line {index + 1}", []);
+    private static EmbeddingCacheException Damaged(string path, int index, string rebuildCommand) =>
+        Error(path, $"is damaged at line {index + 1}", [], rebuildCommand);
 
-    private static EmbeddingCacheException Error(string path, string problem, IEnumerable<string> details) =>
+    private static EmbeddingCacheException Error(
+        string path, string problem, IEnumerable<string> details, string rebuildCommand) =>
         new(string.Join(
             '\n',
-            [$"The embeddings file '{path}' {problem}.", .. details.Select(d => $"  {d}"), $"To rebuild it, run: {RebuildCommand}"]));
+            [$"The embeddings file '{path}' {problem}.", .. details.Select(d => $"  {d}"), $"To rebuild it, run this in the msp-runbook-mcp repo: {rebuildCommand}"]));
 
     private static byte[] ToBytes(float[] vector)
     {

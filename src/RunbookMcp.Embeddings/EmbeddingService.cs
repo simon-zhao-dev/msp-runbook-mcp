@@ -16,8 +16,11 @@ public sealed class EmbeddingService : IQueryEmbedder, IDisposable
 
     private const int BatchSize = 32;
 
-    // Long enough for Ollama to load the model into memory for the first request.
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    // Listing the installed models doesn't load anything, so a slow answer means something is wrong.
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
+
+    // For one batch of documents. Nobody is waiting for a search result here.
+    private static readonly TimeSpan BatchTimeout = TimeSpan.FromSeconds(60);
 
     private readonly IEmbeddingGenerator<string, Embedding<float>> _generator;
     private readonly EmbeddingModel _model;
@@ -29,6 +32,12 @@ public sealed class EmbeddingService : IQueryEmbedder, IDisposable
         _model = model;
         ModelDigest = modelDigest;
     }
+
+    /// <summary>
+    /// How long a search waits for its query to be embedded. Long enough for Ollama to load the model into memory,
+    /// short enough that the error arrives before the MCP client gives up.
+    /// </summary>
+    public TimeSpan QueryTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>The exact version of the model, or null if the provider doesn't report one.</summary>
     public string? ModelDigest { get; }
@@ -54,8 +63,11 @@ public sealed class EmbeddingService : IQueryEmbedder, IDisposable
         GeneratedEmbeddings<Embedding<float>> result;
         try
         {
+            using var timeout = new CancellationTokenSource(QueryTimeout);
+
             // Task.Run avoids a deadlock if the caller has a synchronization context.
-            result = Task.Run(() => _generator.GenerateAsync([_model.QueryPrefix + text])).GetAwaiter().GetResult();
+            result = Task.Run(() => _generator.GenerateAsync(
+                [_model.QueryPrefix + text], cancellationToken: timeout.Token)).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -73,7 +85,16 @@ public sealed class EmbeddingService : IQueryEmbedder, IDisposable
         var vectors = new List<float[]>(texts.Count);
         foreach (var batch in texts.Chunk(BatchSize))
         {
-            var result = await _generator.GenerateAsync(batch.Select(text => _model.DocumentPrefix + text).ToList());
+            GeneratedEmbeddings<Embedding<float>> result;
+            try
+            {
+                result = await _generator.GenerateAsync(batch.Select(text => _model.DocumentPrefix + text).ToList());
+            }
+            catch (Exception ex)
+            {
+                throw new SearchUnavailableException($"Embedding failed: {ex.Message} Check that Ollama is running.", ex);
+            }
+
             vectors.AddRange(ToVectors(result, batch.Length));
         }
 
@@ -101,13 +122,14 @@ public sealed class EmbeddingService : IQueryEmbedder, IDisposable
     private static async Task<EmbeddingService> ConnectToOllamaAsync(
         Uri endpoint, EmbeddingModel model, HttpMessageHandler? handler)
     {
-        var http = new HttpClient(handler ?? new HttpClientHandler()) { BaseAddress = endpoint, Timeout = Timeout };
+        var http = new HttpClient(handler ?? new HttpClientHandler()) { BaseAddress = endpoint, Timeout = BatchTimeout };
         var ollama = new OllamaApiClient(http, model.Name);
 
         IEnumerable<OllamaSharp.Models.Model> installed;
         try
         {
-            installed = await ollama.ListLocalModelsAsync();
+            using var timeout = new CancellationTokenSource(ConnectTimeout);
+            installed = await ollama.ListLocalModelsAsync(timeout.Token);
         }
         catch (Exception ex)
         {

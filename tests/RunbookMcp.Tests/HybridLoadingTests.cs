@@ -34,6 +34,9 @@ public sealed class HybridLoadingTests : IDisposable
         var ex = Assert.Throws<EmbeddingCacheException>(() => _data.LoadHybrid(new FakeEmbedder(1, 0)));
 
         Assert.Contains(_data.CachePath("client-b"), ex.Message);
+
+        // The command must update this data folder, not the repo's own.
+        Assert.Contains($"embed --DataPath \"{_data.Root}\"", ex.Message);
     }
 
     [Fact]

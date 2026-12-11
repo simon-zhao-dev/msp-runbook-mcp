@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RunbookMcp.Core\RunbookMcp.Core.csproj" />
     <ProjectReference Include="..\..\src\RunbookMcp.Embeddings\RunbookMcp.Embeddings.csproj" />
+    <ProjectReference Include="..\..\src\RunbookMcp.Server\RunbookMcp.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

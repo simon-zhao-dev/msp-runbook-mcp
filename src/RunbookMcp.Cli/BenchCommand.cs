@@ -17,7 +17,7 @@ public static class BenchCommand
     public const string LoadOnceHybrid = "bench-load-hybrid";
 
     private const int LoadRuns = 10;
-    private const int StartupCheckRuns = 5;
+    private const int ColdRuns = 5;
     private const int QueryRounds = 20;
 
     private static readonly EmbeddingModel Model = EmbeddingModel.NomicEmbedText;
@@ -56,7 +56,7 @@ public static class BenchCommand
 
         var coldCheck = new List<double>();
         var warmCheck = new List<double>();
-        for (var i = 0; i < StartupCheckRuns; i++)
+        for (var i = 0; i < ColdRuns; i++)
         {
             await UnloadModelAsync(http);
             coldCheck.Add(await MeasureStartupCheckAsync());
@@ -75,6 +75,15 @@ public static class BenchCommand
         var hybridTimes = MeasureQueries(hybrid, questions);
         var embeddingShare = embedder.Total.TotalMilliseconds / hybridTimes.Sum();
 
+        var coldQueries = new List<double>();
+        for (var i = 0; i < ColdRuns; i++)
+        {
+            await UnloadModelAsync(http);
+            var start = Stopwatch.GetTimestamp();
+            Search(hybrid, questions[0]);
+            coldQueries.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        }
+
         var vectors = hybrid.Clients.Sum(c => hybrid.GetClient(c.Id).EmbeddingItems.Count);
         var vectorKilobytes = vectors * Model.Dimensions * sizeof(float) / 1024.0;
 
@@ -91,6 +100,7 @@ public static class BenchCommand
         Row("Memory used by Ollama for the model", "0 MB", Number($"{await GetModelMegabytesAsync(http):F0} MB"));
         Row("Query latency, p50", Ms(Percentile(keywordTimes, 50)), Ms(Percentile(hybridTimes, 50)));
         Row("Query latency, p95", Ms(Percentile(keywordTimes, 95)), Ms(Percentile(hybridTimes, 95)));
+        Row("First query after Ollama unloaded the model", "n/a", Ms(Percentile(coldQueries, 50)));
         Row("Share of latency spent embedding", "n/a", Number($"{embeddingShare * 100:F1}%"));
     }
 

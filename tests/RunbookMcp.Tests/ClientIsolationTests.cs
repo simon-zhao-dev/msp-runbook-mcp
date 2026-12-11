@@ -120,7 +120,7 @@ public class ClientIsolationTests
     [Fact]
     public void Identical_text_in_two_clients_stays_separate()
     {
-        // The same text has the same hash, so this would fail if vectors were looked up across clients.
+        // Both cache files hold the same hash. Each client must still get back only its own documents.
         using var data = new TempDataFolder()
             .AddClient("client-a", "Same text.", ("A-1", "Printer offline"))
             .AddClient("client-b", "Same text.", ("B-1", "Printer offline"))

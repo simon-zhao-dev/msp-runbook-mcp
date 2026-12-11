@@ -207,7 +207,8 @@ public sealed class ClientPartition
             var cache = EmbeddingCache.Load(
                 Path.Combine(clientFolder, EmbeddingsFileName),
                 EmbeddingCacheHeader.ForDocuments(hybrid.Model, hybrid.ModelDigest),
-                GetEmbeddingItems(runbooks.Values, tickets));
+                GetEmbeddingItems(runbooks.Values, tickets),
+                $"{EmbeddingCache.RebuildCommand} --DataPath \"{dataRoot}\"");
 
             runbookIndex = new HybridIndex<(Runbook Runbook, RunbookSection Section)>(
                 hybrid,

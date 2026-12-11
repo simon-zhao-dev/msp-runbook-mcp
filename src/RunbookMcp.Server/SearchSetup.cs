@@ -11,18 +11,21 @@ namespace RunbookMcp.Server;
 /// </summary>
 public static class SearchSetup
 {
-    public static async Task<KnowledgeBase> LoadAsync(string dataPath, IConfiguration configuration) =>
+    /// <param name="handler">Replaces the network in tests.</param>
+    public static async Task<KnowledgeBase> LoadAsync(
+        string dataPath, IConfiguration configuration, HttpMessageHandler? handler = null) =>
         GetMode(configuration) switch
         {
             "keyword" => KnowledgeBase.Load(dataPath),
-            "hybrid" => await LoadHybridAsync(dataPath, configuration),
+            "hybrid" => await LoadHybridAsync(dataPath, configuration, handler),
             var other => throw new ArgumentException($"Unknown SearchMode '{other}'. Use 'keyword' or 'hybrid'.")
         };
 
     public static string GetMode(IConfiguration configuration) =>
         (configuration["SearchMode"] ?? "keyword").ToLowerInvariant();
 
-    private static async Task<KnowledgeBase> LoadHybridAsync(string dataPath, IConfiguration configuration)
+    private static async Task<KnowledgeBase> LoadHybridAsync(
+        string dataPath, IConfiguration configuration, HttpMessageHandler? handler)
     {
         var model = EmbeddingModel.NomicEmbedText;
         var endpoint = configuration["Embeddings:Endpoint"];
@@ -37,7 +40,8 @@ public static class SearchSetup
         var service = await EmbeddingService.ConnectAsync(
             configuration["Embeddings:Provider"] ?? "ollama",
             endpoint is null ? EmbeddingService.DefaultOllamaEndpoint : new Uri(endpoint),
-            model);
+            model,
+            handler);
 
         var knowledgeBase = KnowledgeBase.Load(dataPath, new HybridSearchOptions(service, model)
         {

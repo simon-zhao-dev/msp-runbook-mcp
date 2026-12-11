@@ -64,6 +64,23 @@ public class GoldenQuestionTests(ITestOutputHelper output)
         Assert.Equal(12, HitsAt(3, reworded));
     }
 
+    /// <summary>
+    /// Pins the embeddings-only and hybrid hit@1 published in the README. If they change on purpose,
+    /// update these numbers and the README table in the same commit.
+    /// </summary>
+    [Fact]
+    public void Embedding_results_match_the_published_results()
+    {
+        Assert.Equal((27, 11), HitsAt1(TestData.EmbeddingsOnly));
+        Assert.Equal((27, 10), HitsAt1(TestData.Hybrid));
+
+        static (int Close, int Reworded) HitsAt1(KnowledgeBase kb)
+        {
+            var outcomes = Evaluate(kb);
+            return (HitsAt(1, WithWording(outcomes, Wording.Close)), HitsAt(1, WithWording(outcomes, Wording.Reworded)));
+        }
+    }
+
     private static List<Outcome> Evaluate(KnowledgeBase kb) =>
         GoldenQuestion.LoadAll().Select(golden =>
         {
