@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/RunbookMcp.Core/RunbookMcp.Core.csproj" />
+    <Project Path="src/RunbookMcp.Embeddings/RunbookMcp.Embeddings.csproj" />
     <Project Path="src/RunbookMcp.Server/RunbookMcp.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
