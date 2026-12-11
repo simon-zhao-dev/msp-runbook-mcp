@@ -143,9 +143,10 @@ How to read these numbers:
 
 - [x] v1: keyword (BM25) search, client isolation, golden-question evaluation
 - [x] More clients and tickets in the demo data (5 clients, 99 tickets)
-- [ ] v2: hybrid search with embeddings (Ollama locally, Azure OpenAI in the cloud) and pgvector
+- [ ] v2: hybrid search with embeddings (in memory, cached for CI)
 - [ ] HTTP transport for remote use
 - [ ] Connectors for MSP ticketing and documentation tools
+- [ ] pgvector storage, for the web app in project 2
 
 ## License
 
