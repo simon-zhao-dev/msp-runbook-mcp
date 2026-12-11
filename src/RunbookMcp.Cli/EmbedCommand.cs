@@ -27,20 +27,19 @@ public static class EmbedCommand
             Report(client.Id, update);
         }
 
-        var questionsFile = GoldenQuestionsFile.PathFor(dataRoot);
-        if (File.Exists(questionsFile))
+        foreach (var questionsFile in GoldenQuestionsFile.AllPathsFor(dataRoot))
         {
             var update = await EmbeddingCacheUpdater.UpdateAsync(
-                Path.ChangeExtension(questionsFile, ".embeddings.jsonl"),
+                GoldenQuestionsFile.EmbeddingsPathFor(questionsFile),
                 EmbeddingCacheHeader.ForQueries(model, service.ModelDigest),
                 GoldenQuestionsFile.Read(questionsFile).Select(q => EmbeddingItem.ForQuery(q.Question)).ToList(),
                 // Embedded one at a time, exactly as the server embeds a live query.
                 texts => Task.FromResult<IReadOnlyList<float[]>>(texts.Select(service.EmbedQuery).ToList()),
                 force);
-            Report("golden questions", update);
+            Report(Path.GetFileName(questionsFile), update);
         }
     }
 
     private static void Report(string name, EmbeddingCacheUpdate update) =>
-        Console.WriteLine($"{name,-22} {update.Embedded,3} embedded, {update.Reused,3} reused");
+        Console.WriteLine($"{name,-28} {update.Embedded,3} embedded, {update.Reused,3} reused");
 }

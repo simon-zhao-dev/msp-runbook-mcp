@@ -1,0 +1,33 @@
+using System.Text.Json;
+using RunbookMcp.Core.Loading;
+using RunbookMcp.Core.Search;
+
+namespace RunbookMcp.Tests;
+
+/// <summary>
+/// Every question set (golden-questions*.json) and its stored vectors (golden-questions*.embeddings.jsonl).
+/// Each set keeps its own file, so adding a set never touches another one.
+/// </summary>
+public static class QuestionFiles
+{
+    private static readonly EmbeddingModel Model = EmbeddingModel.NomicEmbedText;
+
+    public static IReadOnlyList<string> All =>
+        Directory.GetFiles(AppContext.BaseDirectory, "golden-questions*.json").Order(StringComparer.Ordinal).ToList();
+
+    public static string EmbeddingsPathFor(string questionsPath) =>
+        Path.ChangeExtension(questionsPath, ".embeddings.jsonl");
+
+    /// <summary>The stored vectors of one set, checked against its questions.</summary>
+    public static EmbeddingCache LoadEmbeddings(string questionsPath) =>
+        EmbeddingCache.Load(
+            EmbeddingsPathFor(questionsPath),
+            EmbeddingCacheHeader.ForQueries(Model, digest: null),
+            ReadQuestionTexts(questionsPath).Select(EmbeddingItem.ForQuery).ToList());
+
+    private static List<string> ReadQuestionTexts(string path)
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        return json.RootElement.EnumerateArray().Select(q => q.GetProperty("question").GetString()!).ToList();
+    }
+}

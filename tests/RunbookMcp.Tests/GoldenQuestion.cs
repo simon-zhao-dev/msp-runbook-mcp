@@ -20,8 +20,6 @@ public sealed record GoldenQuestion : ISearchQuestion
     public required string Question { get; init; }
     public required string Expected { get; init; }
 
-    public static string EmbeddingsPath => Path.Combine(AppContext.BaseDirectory, "golden-questions.embeddings.jsonl");
-
     public static List<GoldenQuestion> LoadAll()
     {
         var options = new JsonSerializerOptions
