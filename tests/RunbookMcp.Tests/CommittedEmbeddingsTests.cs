@@ -21,12 +21,19 @@ public class CommittedEmbeddingsTests
         KnowledgeBase.Load(DataRoot, new HybridSearchOptions(new FakeEmbedder(), Model));
     }
 
-    [Fact]
-    public void Committed_question_embeddings_match_the_questions()
-    {
-        var questions = GoldenQuestion.LoadAll().Select(q => EmbeddingItem.ForQuery(q.Question)).ToList();
+    public static TheoryData<string> QuestionSets() => new(QuestionFiles.All.Select(Path.GetFileName)!);
 
-        EmbeddingCache.Load(GoldenQuestion.EmbeddingsPath, EmbeddingCacheHeader.ForQueries(Model, digest: null), questions);
+    [Theory]
+    [MemberData(nameof(QuestionSets))]
+    public void Committed_question_embeddings_match_the_questions(string questionsFile)
+    {
+        QuestionFiles.LoadEmbeddings(Path.Combine(AppContext.BaseDirectory, questionsFile));
+    }
+
+    [Fact]
+    public void The_original_question_set_is_present()
+    {
+        Assert.Contains("golden-questions.json", QuestionFiles.All.Select(Path.GetFileName));
     }
 
     [Fact]
@@ -35,11 +42,11 @@ public class CommittedEmbeddingsTests
         // CI has no live model to compare with, but it can check that the files agree with each other.
         var digests = TestData.KnowledgeBase.Clients
             .Select(c => Path.Combine(DataRoot, "clients", c.Id, ClientPartition.EmbeddingsFileName))
-            .Append(GoldenQuestion.EmbeddingsPath)
+            .Concat(QuestionFiles.All.Select(QuestionFiles.EmbeddingsPathFor))
             .Select(path => EmbeddingCache.Read(path).Header.Digest)
             .ToList();
 
-        Assert.Equal(6, digests.Count);
+        Assert.Equal(TestData.KnowledgeBase.Clients.Count + QuestionFiles.All.Count, digests.Count);
         Assert.False(string.IsNullOrEmpty(Assert.Single(digests.Distinct())));
     }
 }

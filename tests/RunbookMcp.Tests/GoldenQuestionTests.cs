@@ -1,5 +1,7 @@
+using System.Text.Json;
 using RunbookMcp.Core;
 using Xunit.Abstractions;
+using static RunbookMcp.Tests.QuestionSetReport;
 
 namespace RunbookMcp.Tests;
 
@@ -13,35 +15,26 @@ public class GoldenQuestionTests(ITestOutputHelper output)
     // Raise this as search improves. Fails the build if quality drops below it.
     private const double MinimumHitAt3 = 0.85;
 
-    /// <summary>One question's results. Rank is 1 for the first result, or null if the expected ID didn't come back.</summary>
-    private sealed record Outcome(GoldenQuestion Golden, IReadOnlyList<string> Ids, IReadOnlyList<double> Scores, int? Rank)
-    {
-        /// <summary>The first two results have the same score, so the tie-break rule decided which came first.</summary>
-        public bool TiedForFirst => Scores.Count > 1 && Scores[0] == Scores[1];
-    }
-
-    private sealed record Method(string Name, List<Outcome> Outcomes);
+    private static readonly Row<GoldenQuestion>[] Rows =
+    [
+        new("All", _ => true),
+        new("Close", q => q.Wording == Wording.Close),
+        new("Reworded", q => q.Wording == Wording.Reworded)
+    ];
 
     [Fact]
     public void Golden_questions_find_the_expected_source()
     {
-        var keyword = new Method("keyword", Evaluate(TestData.KnowledgeBase));
-        var embeddings = new Method("embeddings only", Evaluate(TestData.EmbeddingsOnly));
-        var hybrid = new Method("hybrid", Evaluate(TestData.Hybrid));
-        Method[] methods = [keyword, embeddings, hybrid];
+        var questions = GoldenQuestion.LoadAll();
+        var keyword = Run("keyword", TestData.KnowledgeBase, questions);
+        var embeddings = Run("embeddings only", TestData.EmbeddingsOnly, questions);
+        var hybrid = Run("hybrid", TestData.Hybrid, questions);
 
-        foreach (var method in methods)
-        {
-            WriteQuestions(method);
-        }
-
-        WriteScores(methods);
-        WriteRankChanges(keyword, embeddings, hybrid);
-        WriteResultCounts(methods);
+        Write(output, keyword, embeddings, hybrid, Rows, q => q.Wording.ToString());
 
         // Embeddings only is there for comparison and isn't a mode the server offers, so it has no minimum.
-        AssertMinimum(keyword);
-        AssertMinimum(hybrid);
+        AssertMinimum(keyword, MinimumHitAt3);
+        AssertMinimum(hybrid, MinimumHitAt3);
     }
 
     /// <summary>
@@ -51,7 +44,7 @@ public class GoldenQuestionTests(ITestOutputHelper output)
     [Fact]
     public void Keyword_baseline_matches_the_published_results()
     {
-        var outcomes = Evaluate(TestData.KnowledgeBase);
+        var outcomes = Evaluate(TestData.KnowledgeBase, GoldenQuestion.LoadAll());
         var close = WithWording(outcomes, Wording.Close);
         var reworded = WithWording(outcomes, Wording.Reworded);
 
@@ -76,109 +69,79 @@ public class GoldenQuestionTests(ITestOutputHelper output)
 
         static (int Close, int Reworded) HitsAt1(KnowledgeBase kb)
         {
-            var outcomes = Evaluate(kb);
+            var outcomes = Evaluate(kb, GoldenQuestion.LoadAll());
             return (HitsAt(1, WithWording(outcomes, Wording.Close)), HitsAt(1, WithWording(outcomes, Wording.Reworded)));
         }
     }
 
-    private static List<Outcome> Evaluate(KnowledgeBase kb) =>
-        GoldenQuestion.LoadAll().Select(golden =>
+    // Confirmed on Dec 11, 2026, before any results. Ticket-ID questions are reported but not gated.
+    private const double MinimumHitAt3Exact = 0.75;
+
+    // Every row except the last counts only the gated questions, so the rows add up to "All".
+    private static readonly Row<ExactTermQuestion>[] ExactRows =
+    [
+        new("All (gated)", q => q.IsGated),
+        new("Bare term", q => q.IsGated && q.Style == TermStyle.Bare),
+        new("In a sentence", q => q.IsGated && q.Style == TermStyle.Sentence),
+        .. Enum.GetValues<TermType>().Where(t => t != TermType.TicketId)
+            .Select(t => new Row<ExactTermQuestion>(Label(t), q => q.TermType == t)),
+        new("Ticket IDs (not gated)", q => q.TermType == TermType.TicketId)
+    ];
+
+    [Fact]
+    public void Exact_term_questions_find_the_expected_source()
+    {
+        var questions = ExactTermQuestion.LoadAll();
+        var keyword = Run("keyword", TestData.KnowledgeBase, questions);
+        var embeddings = Run("embeddings only", TestData.EmbeddingsOnly, questions);
+        var hybrid = Run("hybrid", TestData.Hybrid, questions);
+
+        output.WriteLine($"Exact-term questions ({questions.Count})");
+        Write(output, keyword, embeddings, hybrid, ExactRows, q => $"{Label(q.TermType)}/{q.Style.ToString().ToLowerInvariant()}");
+        output.WriteLine("");
+        ExactTermPredictions.Write(output, keyword, embeddings, hybrid);
+
+        AssertMinimum(Gated(keyword), MinimumHitAt3Exact);
+        AssertMinimum(Gated(hybrid), MinimumHitAt3Exact);
+
+        static Method<ExactTermQuestion> Gated(Method<ExactTermQuestion> method) =>
+            method with { Outcomes = method.Outcomes.Where(o => o.Question.IsGated).ToList() };
+    }
+
+    /// <summary>
+    /// Pins the first exact-term results, reviewed on Dec 11, 2026. If they change on purpose, update these numbers
+    /// and the README table in the same commit.
+    /// </summary>
+    [Fact]
+    public void Exact_term_results_match_the_published_results()
+    {
+        Assert.Equal(((16, 18), (1, 1)), Hits(TestData.KnowledgeBase));
+        Assert.Equal(((11, 18), (0, 1)), Hits(TestData.EmbeddingsOnly));
+        Assert.Equal(((15, 18), (0, 1)), Hits(TestData.Hybrid));
+
+        // hit@1 and hit@3 for the 18 gated questions, then for the 2 ticket-ID questions.
+        static ((int, int) Gated, (int, int) TicketIds) Hits(KnowledgeBase kb)
         {
-            // Ask for the maximum, not the default 5, so a question that drops out of the top 5 still gets a rank.
-            var hits = golden.Kind == "ticket"
-                ? kb.FindSimilarTickets(golden.Client, golden.Question, KnowledgeBase.MaxResultsLimit)
-                    .Select(h => (Id: h.TicketId, h.Score)).ToList()
-                : kb.SearchRunbooks(golden.Client, golden.Question, KnowledgeBase.MaxResultsLimit)
-                    .Select(h => (Id: h.RunbookId, h.Score)).ToList();
+            var outcomes = Evaluate(kb, ExactTermQuestion.LoadAll());
+            var gated = outcomes.Where(o => o.Question.IsGated).ToList();
+            var ticketIds = outcomes.Where(o => !o.Question.IsGated).ToList();
+            Assert.Equal((18, 2), (gated.Count, ticketIds.Count));
+            return ((HitsAt(1, gated), HitsAt(3, gated)), (HitsAt(1, ticketIds), HitsAt(3, ticketIds)));
+        }
+    }
 
-            var index = hits.FindIndex(h => h.Id == golden.Expected);
-            return new Outcome(
-                golden,
-                hits.Select(h => h.Id).ToList(),
-                hits.Select(h => h.Score).ToList(),
-                index < 0 ? null : index + 1);
-        }).ToList();
+    // The same names as in the question file, such as "windows-error".
+    private static string Label(TermType type) => JsonNamingPolicy.KebabCaseLower.ConvertName(type.ToString());
 
-    private static List<Outcome> WithWording(IEnumerable<Outcome> outcomes, Wording wording) =>
-        outcomes.Where(o => o.Golden.Wording == wording).ToList();
+    private static List<Outcome<GoldenQuestion>> WithWording(
+        IEnumerable<Outcome<GoldenQuestion>> outcomes, Wording wording) =>
+        outcomes.Where(o => o.Question.Wording == wording).ToList();
 
-    private static int HitsAt(int k, IEnumerable<Outcome> outcomes) => outcomes.Count(o => o.Rank <= k);
-
-    private static void AssertMinimum(Method method)
+    private static void AssertMinimum<TQuestion>(Method<TQuestion> method, double minimum)
     {
         var scoreAt3 = (double)HitsAt(3, method.Outcomes) / method.Outcomes.Count;
         Assert.True(
-            scoreAt3 >= MinimumHitAt3,
-            $"{method.Name} hit@3 was {scoreAt3:P0}, below the {MinimumHitAt3:P0} minimum.");
-    }
-
-    private void WriteQuestions(Method method)
-    {
-        output.WriteLine($"--- {method.Name} ---");
-        foreach (var outcome in method.Outcomes)
-        {
-            var label = outcome.Rank <= 3 ? "PASS" : outcome.Rank <= 5 ? "TOP5" : "MISS";
-            output.WriteLine(
-                $"{label}  [{outcome.Golden.Client}] {outcome.Golden.Question}  ->  {string.Join(", ", outcome.Ids.Take(5))}");
-        }
-
-        output.WriteLine("");
-    }
-
-    private void WriteScores(Method[] methods)
-    {
-        output.WriteLine($"{"",-14}" + string.Concat(methods.Select(m => $"   {m.Name,-20}")));
-        output.WriteLine($"{"Questions",-10} {"n",3}" + string.Concat(methods.Select(_ => $"   {"hit@1",6} {"hit@3",6} {"hit@5",6}")));
-        WriteRow("All", outcomes => outcomes);
-        WriteRow("Close", outcomes => WithWording(outcomes, Wording.Close));
-        WriteRow("Reworded", outcomes => WithWording(outcomes, Wording.Reworded));
-        output.WriteLine("");
-
-        void WriteRow(string name, Func<List<Outcome>, List<Outcome>> select)
-        {
-            var cells = methods.Select(m => select(m.Outcomes)).Select(o => $"   {Cell(1, o)} {Cell(3, o)} {Cell(5, o)}");
-            output.WriteLine($"{name,-10} {select(methods[0].Outcomes).Count,3}" + string.Concat(cells));
-        }
-
-        static string Cell(int k, List<Outcome> outcomes) => $"{$"{HitsAt(k, outcomes)}/{outcomes.Count}",6}";
-    }
-
-    private void WriteRankChanges(Method before, Method embeddings, Method after)
-    {
-        output.WriteLine($"Rank changes, {before.Name} -> {after.Name} ({embeddings.Name} rank in brackets)");
-        var unchanged = 0;
-        for (var i = 0; i < before.Outcomes.Count; i++)
-        {
-            var (oldRank, newRank) = (before.Outcomes[i].Rank, after.Outcomes[i].Rank);
-            if (oldRank == newRank)
-            {
-                unchanged++;
-                continue;
-            }
-
-            var label = (newRank ?? int.MaxValue) < (oldRank ?? int.MaxValue) ? "IMPROVED" : "WORSE";
-            var golden = after.Outcomes[i].Golden;
-            output.WriteLine(
-                $"{label,-8}  {Show(oldRank),2} -> {Show(newRank),-2} [{Show(embeddings.Outcomes[i].Rank)}]  " +
-                $"{golden.Wording,-8}  {golden.Expected}  {golden.Question}");
-        }
-
-        output.WriteLine($"Unchanged: {unchanged}. First place decided by the tie-break: {after.Outcomes.Count(o => o.TiedForFirst)}.");
-        output.WriteLine("");
-
-        static string Show(int? rank) => rank?.ToString() ?? "-";
-    }
-
-    // Weak matches are a cost: the assistant reads every result it gets.
-    private void WriteResultCounts(Method[] methods)
-    {
-        output.WriteLine($"Results returned, at the default of {KnowledgeBase.DefaultMaxResults}");
-        foreach (var method in methods)
-        {
-            var counts = method.Outcomes.Select(o => Math.Min(o.Ids.Count, KnowledgeBase.DefaultMaxResults)).ToList();
-            output.WriteLine(
-                $"{method.Name,-16} average {counts.Average():F2}, " +
-                $"questions with fewer than {KnowledgeBase.DefaultMaxResults}: {counts.Count(c => c < KnowledgeBase.DefaultMaxResults)}");
-        }
+            scoreAt3 >= minimum,
+            $"{method.Name} hit@3 was {scoreAt3:P0}, below the {minimum:P0} minimum.");
     }
 }

@@ -149,7 +149,7 @@ data/
 The client always comes from the folder name, never from file contents, so a mislabeled row can't leak into
 another client's results.
 
-After changing a runbook, a ticket or a golden question, update the stored embeddings. This needs Ollama, and only
+After changing a runbook, a ticket or a question in either question set, update the stored embeddings. This needs Ollama, and only
 embeds what changed:
 
 ```bash
@@ -163,14 +163,16 @@ If you forget, `dotnet test` fails and names what is out of date. If you use thi
 
 ## Search quality
 
-`tests/RunbookMcp.Tests/golden-questions.json` lists questions with the runbook or ticket that should come back.
-`dotnet test` compares keyword search, embeddings only and hybrid search on them, and fails if hit@3 drops below the
-minimum set in `GoldenQuestionTests.cs` for keyword or hybrid search. The vectors are stored in the repo, so this doesn't
+Two question sets list questions with the runbook or ticket that should come back:
+`tests/RunbookMcp.Tests/golden-questions.json` (39 questions in everyday words) and `golden-questions-exact.json`
+(20 questions built around exact terms such as error codes). `dotnet test` compares keyword search, embeddings only and
+hybrid search on both, and fails if hit@3 for keyword or hybrid search drops below the minimum set in
+`GoldenQuestionTests.cs` for that set. The vectors are stored in the repo, so this doesn't
 need Ollama. Run `dotnet test --logger "console;verbosity=detailed"` to see the scores and each question's result.
 
 ## Results
 
-39 golden questions over 5 clients, 99 tickets and 14 runbooks. hit@1 is the share of questions where the expected
+39 golden questions over 5 clients, 108 tickets and 14 runbooks. hit@1 is the share of questions where the expected
 runbook or ticket comes first.
 
 | hit@1 | Count | Keyword | Embeddings only | Hybrid |
@@ -179,7 +181,8 @@ runbook or ticket comes first.
 | Wording close to the data | 27 | 27 (100%) | 27 (100%) | 27 (100%) |
 | Deliberately reworded | 12 | 6 (50%) | 11 (92%) | 10 (83%) |
 
-hit@3 is 100% for all three.
+hit@3 is 100% for all three. These are the same numbers as in v0.2.0: adding the nine exact-term tickets changed no
+question's rank.
 
 Keyword search finds the right source, but often doesn't rank it first when the technician uses different words. Hybrid
 search closes most of that gap: five questions improved and none got worse.
@@ -192,12 +195,51 @@ How to read these numbers:
 
 - The set is small, and the questions were written by the same author as the data, so real questions will likely
   score lower.
-- Embeddings alone are ahead of hybrid by one question, which is too few to call a winner. The set also has no searches
-  for exact terms such as error codes or serial numbers, where keyword search is usually strong.
+- Embeddings alone are ahead of hybrid by one question, which is too few to call a winner. This set has no searches
+  for exact terms such as error codes or serial numbers, where keyword search is usually strong; the next section
+  covers those.
 - Two of hybrid's ten reworded hits were ties in the merged ranking, decided by a rule: the better embedding rank wins.
   The rule and all other settings were fixed before the first hybrid run.
 - Each client has only 2 or 3 runbooks and 16 to 26 tickets, so a top-3 hit is easier here than in a real MSP's data.
 - Runbook questions count as a hit if the right runbook comes back, even if it's a different section.
+
+### Exact terms
+
+20 questions built around a term a technician would paste: Windows error codes, Entra sign-in error codes, KB numbers,
+hostnames, serial numbers and asset tags, model numbers and versions, and ticket IDs. Half are the term alone
+(`0x80070005`), half put it in a sentence ("Why is an attorney getting AADSTS50076 at sign-in?"). Nine tickets were added
+to the data for them.
+
+| hit@1 | Count | Keyword | Embeddings only | Hybrid |
+| --- | --- | --- | --- | --- |
+| All, without ticket IDs | 18 | 16 (89%) | 11 (61%) | 15 (83%) |
+| Term alone | 9 | 9 (100%) | 5 (56%) | 9 (100%) |
+| Term in a sentence | 9 | 7 (78%) | 6 (67%) | 6 (67%) |
+| Ticket IDs (not in "All") | 2 | 1 | 0 | 0 |
+
+hit@3 is 100% for all three on the 18. The minimum here is 75%, for keyword and hybrid search.
+
+Keyword search is at its best here. Each term asked on its own appears in only one document, so that document comes
+first every time. Embeddings only see the term's general shape: they rank `0x80070005` second, behind a ticket with a different
+`0x8007` code. Hybrid search keeps keyword's result on every term alone, because a document both methods find always
+outranks one that only embeddings find.
+
+In sentences, the other words decide more. Hybrid search moved one question up and two down compared with keyword search.
+"Why does Windows update fail with 0x80070643 on the front desk PC?" is third in all three modes, behind the
+two other failed-update tickets; the first one is about the front desk PC.
+
+How to read these numbers:
+
+- Each term type has only 2 to 4 questions, so one question moves its share by 25 to 50 points.
+- Most terms were written into the data for these questions, and each term asked on its own appears in only one
+  document. Real data has more repeats and typos.
+- Ticket IDs aren't in the searched text. "DC-1042" finds nothing by keyword. "What was the fix in HL-2205?" found
+  HL-2205 first by accident: the ID splits into `hl` and `2205`, and `hl` matches the group name `HL-VPN-Users` in
+  that ticket's text.
+- "KB 5034441" with a space splits into two tokens that don't match `KB5034441`. Keyword search still ranked the right
+  ticket first, because of the word "install" in its title.
+- Search settings were fixed in v0.2.0, the questions were committed before they were first searched, and seven
+  predictions were written before the first run. Three of them were wrong, at least in part.
 
 ### What hybrid search costs
 
@@ -221,7 +263,7 @@ described above, which the assistant has to filter out. To measure it on your co
 
 - [x] v1: keyword (BM25) search, client isolation, golden-question evaluation
 - [x] v2: hybrid search with embeddings (in memory, cached for CI)
-- [ ] Exact-term question set (error codes, serial numbers, ticket IDs)
+- [x] v3: exact-term question set (error codes, serial numbers, ticket IDs)
 
 Later, as part of a web app built on this core library:
 

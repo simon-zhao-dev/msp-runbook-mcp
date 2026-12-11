@@ -176,8 +176,9 @@ public class ClientIsolationTests
     {
         var client = TestData.Hybrid.GetClient(clientId);
 
-        // Including questions meant for other clients, whose best match is in another client's data.
-        foreach (var question in GoldenQuestion.LoadAll().Select(q => q.Question))
+        // Every question set, including questions meant for other clients, whose best match is in another client's
+        // data. Exact terms such as serial numbers exist in only one client.
+        foreach (var question in QuestionFiles.All.SelectMany(QuestionFiles.Texts))
         {
             var runbooks = TestData.Hybrid.SearchRunbooks(clientId, question, KnowledgeBase.MaxResultsLimit);
             Assert.NotEmpty(runbooks);

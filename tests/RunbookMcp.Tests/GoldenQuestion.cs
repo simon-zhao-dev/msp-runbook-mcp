@@ -11,7 +11,7 @@ public enum Wording
 }
 
 /// <summary>A question and the one runbook or ticket that should come back, from golden-questions.json.</summary>
-public sealed record GoldenQuestion
+public sealed record GoldenQuestion : ISearchQuestion
 {
     // "required" makes a missing label fail to load instead of silently counting as Close.
     public required string Client { get; init; }
@@ -19,8 +19,6 @@ public sealed record GoldenQuestion
     public required Wording Wording { get; init; }
     public required string Question { get; init; }
     public required string Expected { get; init; }
-
-    public static string EmbeddingsPath => Path.Combine(AppContext.BaseDirectory, "golden-questions.embeddings.jsonl");
 
     public static List<GoldenQuestion> LoadAll()
     {

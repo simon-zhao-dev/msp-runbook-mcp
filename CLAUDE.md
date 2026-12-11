@@ -19,7 +19,7 @@ dotnet test --filter "FullyQualifiedName~GoldenQuestionTests.Golden_questions_fi
 # Run the server under the MCP Inspector (add --SearchMode hybrid for hybrid search, which needs Ollama)
 npx @modelcontextprotocol/inspector dotnet run --project src/RunbookMcp.Server -- --DataPath ./data
 
-# Update stored embeddings. Run after changing anything in data/ or golden-questions.json, or tests fail. Needs Ollama.
+# Update stored embeddings. Run after changing anything in data/ or a golden-questions*.json file, or tests fail. Needs Ollama.
 dotnet run --project src/RunbookMcp.Cli -- embed
 
 # Measure startup, memory and latency. Needs Ollama.
@@ -100,7 +100,14 @@ of the heading (`get_runbook_section` matches exact slug, then substring). All d
 
 `tests/RunbookMcp.Tests/golden-questions.json` lists `{client, kind: "ticket"|"runbook", wording: "close"|"reworded", question, expected}`.
 `GoldenQuestionTests` compares keyword, embeddings-only and hybrid search, and fails if hit@3 for keyword or hybrid drops
-below `MinimumHitAt3` (0.85). `Keyword_baseline_matches_the_published_results` and
+below `MinimumHitAt3` (0.85).
+
+A second set, `golden-questions-exact.json`, has `termType` and `style` (`bare`|`sentence`) instead of `wording`. Its gate is
+`MinimumHitAt3Exact` (0.75) over the questions that aren't ticket IDs; ticket-ID questions are reported but not gated,
+because ticket IDs aren't in the searched text. `Exact_term_results_match_the_published_results` pins its results, and
+`ExactTermPredictions` prints the predictions made before the first run. Each question set has its own
+`.embeddings.jsonl` next to it; `QuestionFiles` finds every `golden-questions*.json`. Never edit a committed set's questions
+to change its results. `Keyword_baseline_matches_the_published_results` and
 `Embedding_results_match_the_published_results` pin the published hit@1; if they change on purpose, update the tests and the README table together. When changing tokenizer, boosting or
 ranking, run tests with the detailed logger and compare hit@1/hit@3/hit@5; when adding demo data, add golden questions for it.
 Raise the threshold as search improves rather than lowering it.
@@ -119,5 +126,5 @@ link to it from public files. Where it's available, treat it as the v1 plan, not
 
 - `ModelContextProtocol` is pinned to an exact version so SDK releases can't break the build. `ServerTests`
   covers the search settings and tool errors but not the MCP protocol itself, so after upgrading it, also run the server (e.g. with the MCP Inspector).
-- Roadmap (README): an exact-term question set next; HTTP transport and pgvector with a later web app; connectors maybe. Hybrid search keeps its
+- Roadmap (README): the exact-term question set is done (v3); HTTP transport and pgvector with a later web app; connectors maybe. Hybrid search keeps its
   vectors in memory on purpose: there are about 160.

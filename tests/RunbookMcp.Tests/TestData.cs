@@ -1,5 +1,4 @@
 using RunbookMcp.Core;
-using RunbookMcp.Core.Loading;
 using RunbookMcp.Core.Search;
 
 namespace RunbookMcp.Tests;
@@ -16,7 +15,7 @@ public static class TestData
 
     public static KnowledgeBase KnowledgeBase => Keyword.Value;
 
-    /// <summary>Hybrid search. Only golden questions can be searched, because their vectors are stored.</summary>
+    /// <summary>Hybrid search. Only test questions can be searched, because their vectors are stored.</summary>
     public static KnowledgeBase Hybrid => HybridInstance.Value;
 
     /// <summary>Hybrid search without the keyword ranking, to compare the methods.</summary>
@@ -25,10 +24,7 @@ public static class TestData
     private static KnowledgeBase LoadHybrid(bool embeddingsOnly)
     {
         var model = EmbeddingModel.NomicEmbedText;
-        var questions = EmbeddingCache.Load(
-            GoldenQuestion.EmbeddingsPath,
-            EmbeddingCacheHeader.ForQueries(model, digest: null),
-            GoldenQuestion.LoadAll().Select(q => EmbeddingItem.ForQuery(q.Question)).ToList());
+        var questions = QuestionFiles.All.Select(QuestionFiles.LoadEmbeddings).ToList();
 
         return KnowledgeBase.Load(
             DataFolder.Resolve(null),
