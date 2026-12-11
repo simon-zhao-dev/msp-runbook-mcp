@@ -4,7 +4,7 @@ namespace RunbookMcp.Core.Search;
 
 /// <summary>
 /// Lowercases text, splits it into words, drops common words and applies a very light stemmer.
-/// Simple on purpose: good enough for v1 keyword search, and easy to replace in v2.
+/// Simple on purpose: it knows no synonyms, which is the gap hybrid search covers.
 /// </summary>
 public static class Tokenizer
 {

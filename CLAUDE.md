@@ -16,8 +16,14 @@ dotnet test --logger "console;verbosity=detailed"                # shows golden-
 dotnet test --filter "FullyQualifiedName~ClientIsolationTests"   # one test class
 dotnet test --filter "FullyQualifiedName~GoldenQuestionTests.Golden_questions_find_the_expected_source"  # one test
 
-# Run the server under the MCP Inspector
+# Run the server under the MCP Inspector (add --SearchMode hybrid for hybrid search, which needs Ollama)
 npx @modelcontextprotocol/inspector dotnet run --project src/RunbookMcp.Server -- --DataPath ./data
+
+# Update stored embeddings. Run after changing anything in data/ or golden-questions.json, or tests fail. Needs Ollama.
+dotnet run --project src/RunbookMcp.Cli -- embed
+
+# Measure startup, memory and latency. Needs Ollama.
+dotnet run -c Release --project src/RunbookMcp.Cli -- bench
 ```
 
 CI (`.github/workflows/ci.yml`) runs restore, a Release build and detailed-logger tests on ubuntu. There is no separate linter.
@@ -25,12 +31,16 @@ Shared build settings (target framework, nullable, implicit usings) live in `Dir
 
 ## Architecture
 
-- **`RunbookMcp.Core`**: all logic, and **no NuGet dependencies by design** (parsing and BM25 search are hand-written
-  to stay readable). Keep it that way; it's meant to be reused later by a web app or Teams bot.
+- **`RunbookMcp.Core`**: all logic, and **no NuGet dependencies by design** (parsing, BM25, vector search and rank fusion
+  are hand-written to stay readable). It embeds queries only through its own `IQueryEmbedder` interface. Keep it that way; it's meant to be reused later by a web app or Teams bot.
 - **`RunbookMcp.Server`**: thin MCP host (`ModelContextProtocol` SDK, `WithToolsFromAssembly`). Tools in
   `Tools/RunbookTools.cs` just call `KnowledgeBase` and serialize results to JSON. A `ClientAccessException` is
   returned as `{"error": "..."}` so the assistant can recover (e.g. by calling `list_clients`), not thrown.
   Assembly name is `runbook-mcp`.
+- **`RunbookMcp.Embeddings`**: `EmbeddingService` implements `IQueryEmbedder` over `IEmbeddingGenerator` (OllamaSharp).
+  A new provider is a new case in `ConnectAsync`. `Microsoft.Extensions.AI.Abstractions` is pinned to the version the MCP
+  SDK uses; upgrade them together.
+- **`RunbookMcp.Cli`**: development commands (`embed`, `bench`), kept out of the server because of its stdout.
 - **stdout is the MCP protocol channel.** All logging is routed to stderr in `Program.cs`; never write to stdout
   from server code.
 
@@ -42,8 +52,23 @@ current directory or app base directory. Tests rely on this walk-up (`TestData.c
 use the repo's real `data/` folder.
 
 Each client in `data/clients.json` gets a `ClientPartition` with its own two `ISearchIndex` instances (runbook
-sections, tickets), currently `Bm25Index`; v2 hybrid search is meant to plug in behind that interface. Indexing boosts fields by repeating text (runbook title/tags/heading twice, ticket title twice) — see
+sections, tickets): `Bm25Index`, or `HybridIndex` in hybrid mode. Indexing boosts fields by repeating text (runbook title/tags/heading twice, ticket title twice) — see
 `ClientPartition.Load`. `Tokenizer` lowercases, drops stop words and does a crude suffix stem.
+
+### Hybrid search
+
+Off by default (`--SearchMode hybrid`; see `SearchSetup.cs`). `KnowledgeBase.Load` takes optional `HybridSearchOptions`;
+null means keyword only. `HybridIndex` merges the BM25 and cosine rankings with reciprocal rank fusion (k = 60).
+
+- **Ties:** better embedding rank, then lower item ID. This rule, k, the model and the embedded text were fixed before
+  the first results, and the published numbers depend on them. Don't tune them on the golden questions.
+- **Embedded text** is decided only in `EmbeddingItem`. It has no keyword boosts, unlike the BM25 text.
+- **Vectors** are stored in `data/clients/<id>/embeddings.jsonl`, found by a hash of their text. `EmbeddingCache.Load`
+  rejects a file that doesn't match the data, model, model digest or prefix exactly.
+- **No silent fallback to keyword search**, ever: a stale cache or missing Ollama stops startup, and a later failure
+  throws `SearchUnavailableException`, which the tools return as `{"error": "..."}`.
+- Tests never need Ollama. They use the stored question vectors (`CachedQueryEmbedder`), `FakeEmbedder`, or a stand-in
+  for Ollama's HTTP API.
 
 ### Client isolation (the core invariant)
 
@@ -51,6 +76,8 @@ sections, tickets), currently `Bm25Index`; v2 hybrid search is meant to plug in 
   `ClientAccessException`. There must never be a code path that searches across clients.
 - A document's client comes from its **folder name**, never from file contents (`client:` front matter and the
   `client` CSV column are ignored), so mislabeled data can't leak into another client.
+- Vectors follow the same rule: each client's cache file is in its own folder and only goes into its own indexes. The
+  guard runs before a query is embedded, so a rejected request never reaches the embedding service.
 - Client IDs and runbook IDs must match `^[a-z0-9][a-z0-9-]*$`.
 - `ClientIsolationTests` covers this, including a per-client theory that searches topics shared across clients;
   extend it when adding tools or data paths. Ticket ID prefixes are unique per client (DC-, HL-, LA-, NB-, RV-).
@@ -61,6 +88,7 @@ sections, tickets), currently `Bm25Index`; v2 hybrid search is meant to plug in 
 data/clients.json                          # [{ id, name, description }]
 data/clients/<client-id>/runbooks/*.md     # front matter (id, title, tags, updated) + one section per "## " heading
 data/clients/<client-id>/tickets.csv       # ticket_id, client, opened, title, description, resolution, category
+data/clients/<client-id>/embeddings.jsonl  # generated by the embed command; don't edit by hand
 ```
 
 Runbook parsing (`RunbookParser`): front matter is simple `key: value` lines; `id` defaults to the file name; text
@@ -70,7 +98,9 @@ of the heading (`get_runbook_section` matches exact slug, then substring). All d
 ## Search quality gate
 
 `tests/RunbookMcp.Tests/golden-questions.json` lists `{client, kind: "ticket"|"runbook", wording: "close"|"reworded", question, expected}`.
-`GoldenQuestionTests` fails if hit@3 drops below `MinimumHitAt3` (0.85). When changing tokenizer, boosting or
+`GoldenQuestionTests` compares keyword, embeddings-only and hybrid search, and fails if hit@3 for keyword or hybrid drops
+below `MinimumHitAt3` (0.85). `Keyword_baseline_matches_the_published_results` pins the v0.1.0 keyword numbers; if they
+change on purpose, update the test and the README table together. When changing tokenizer, boosting or
 ranking, run tests with the detailed logger and compare hit@1/hit@3/hit@5; when adding demo data, add golden questions for it.
 Raise the threshold as search improves rather than lowering it.
 
@@ -88,4 +118,5 @@ link to it from public files. Where it's available, treat it as the v1 plan, not
 
 - `ModelContextProtocol` is pinned to an exact version so SDK releases can't break the build. The tests don't reference
   the Server project, so after upgrading it, also run the server (e.g. with the MCP Inspector).
-- Roadmap (README): more demo clients, v2 hybrid search with embeddings + pgvector, HTTP transport, PSA/doc-tool connectors.
+- Roadmap (README): HTTP transport, PSA/doc-tool connectors, pgvector storage for a later web app. Hybrid search keeps its
+  vectors in memory on purpose: there are about 160.
