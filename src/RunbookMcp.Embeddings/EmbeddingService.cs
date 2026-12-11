@@ -12,6 +12,8 @@ namespace RunbookMcp.Embeddings;
 /// </summary>
 public sealed class EmbeddingService : IQueryEmbedder, IDisposable
 {
+    public static readonly Uri DefaultOllamaEndpoint = new("http://localhost:11434");
+
     private const int BatchSize = 32;
 
     // Long enough for Ollama to load the model into memory for the first request.

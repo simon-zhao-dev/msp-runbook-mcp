@@ -43,7 +43,7 @@ public sealed class TempDataFolder : IDisposable
         var items = KnowledgeBase.Load(Root).GetClient(clientId).EmbeddingItems;
         EmbeddingCache.Write(
             CachePath(clientId),
-            new EmbeddingCacheHeader(Model.Name, ModelDigest, Model.Dimensions, Model.DocumentPrefix),
+            EmbeddingCacheHeader.ForDocuments(Model, ModelDigest),
             items.Select(item => (item, vector)));
         return this;
     }

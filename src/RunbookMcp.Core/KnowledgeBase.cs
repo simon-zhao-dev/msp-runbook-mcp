@@ -206,8 +206,7 @@ public sealed class ClientPartition
             // Only this client's own file is opened, and its vectors only go into this client's indexes.
             var cache = EmbeddingCache.Load(
                 Path.Combine(clientFolder, EmbeddingsFileName),
-                new EmbeddingCacheHeader(
-                    hybrid.Model.Name, hybrid.ModelDigest, hybrid.Model.Dimensions, hybrid.Model.DocumentPrefix),
+                EmbeddingCacheHeader.ForDocuments(hybrid.Model, hybrid.ModelDigest),
                 GetEmbeddingItems(runbooks.Values, tickets));
 
             runbookIndex = new HybridIndex<(Runbook Runbook, RunbookSection Section)>(

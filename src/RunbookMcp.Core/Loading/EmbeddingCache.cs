@@ -10,7 +10,14 @@ namespace RunbookMcp.Core.Loading;
 /// The first line of a cache file: how its vectors were made. <paramref name="Digest"/> identifies the exact model
 /// version, because a model name can be moved to a new version.
 /// </summary>
-public sealed record EmbeddingCacheHeader(string Model, string? Digest, int Dimensions, string Prefix);
+public sealed record EmbeddingCacheHeader(string Model, string? Digest, int Dimensions, string Prefix)
+{
+    public static EmbeddingCacheHeader ForDocuments(EmbeddingModel model, string? digest) =>
+        new(model.Name, digest, model.Dimensions, model.DocumentPrefix);
+
+    public static EmbeddingCacheHeader ForQueries(EmbeddingModel model, string? digest) =>
+        new(model.Name, digest, model.Dimensions, model.QueryPrefix);
+}
 
 /// <summary>
 /// Pre-computed vectors in a JSON Lines file: a header, then one line per text. Vectors are found by a hash of

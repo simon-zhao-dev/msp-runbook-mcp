@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using RunbookMcp.Core;
 using Xunit.Abstractions;
 
@@ -15,25 +13,8 @@ public class GoldenQuestionTests(ITestOutputHelper output)
     // Raise this as search improves. Fails the build if quality drops below it.
     private const double MinimumHitAt3 = 0.85;
 
-    /// <summary>Whether a question uses the data's own words or was deliberately reworded.</summary>
-    private enum Wording
-    {
-        Close,
-        Reworded
-    }
-
-    // "required" makes a missing label fail to load instead of silently counting as Close.
-    private sealed record Golden
-    {
-        public required string Client { get; init; }
-        public required string Kind { get; init; }
-        public required Wording Wording { get; init; }
-        public required string Question { get; init; }
-        public required string Expected { get; init; }
-    }
-
     /// <summary>One question's results. Rank is 1 for the first result, or null if the expected ID didn't come back.</summary>
-    private sealed record Outcome(Golden Golden, IReadOnlyList<string> Ids, int? Rank);
+    private sealed record Outcome(GoldenQuestion Golden, IReadOnlyList<string> Ids, int? Rank);
 
     [Fact]
     public void Golden_questions_find_the_expected_source()
@@ -77,7 +58,7 @@ public class GoldenQuestionTests(ITestOutputHelper output)
     }
 
     private static List<Outcome> Evaluate(KnowledgeBase kb) =>
-        LoadQuestions().Select(golden =>
+        GoldenQuestion.LoadAll().Select(golden =>
         {
             // Ask for the maximum, not the default 5, so a question that drops out of the top 5 still gets a rank.
             var ids = golden.Kind == "ticket"
@@ -89,17 +70,6 @@ public class GoldenQuestionTests(ITestOutputHelper output)
             var index = ids.IndexOf(golden.Expected);
             return new Outcome(golden, ids, index < 0 ? null : index + 1);
         }).ToList();
-
-    private static List<Golden> LoadQuestions()
-    {
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) }
-        };
-        var path = Path.Combine(AppContext.BaseDirectory, "golden-questions.json");
-        return JsonSerializer.Deserialize<List<Golden>>(File.ReadAllText(path), options)!;
-    }
 
     private static List<Outcome> WithWording(IEnumerable<Outcome> outcomes, Wording wording) =>
         outcomes.Where(o => o.Golden.Wording == wording).ToList();
