@@ -67,8 +67,9 @@ null means keyword only. `HybridIndex` merges the BM25 and cosine rankings with 
   rejects a file that doesn't match the data, model, model digest or prefix exactly.
 - **No silent fallback to keyword search**, ever: a stale cache or missing Ollama stops startup, and a later failure
   throws `SearchUnavailableException`, which the tools return as `{"error": "..."}`.
-- Tests never need Ollama. They use the stored question vectors (`CachedQueryEmbedder`), `FakeEmbedder`, or a stand-in
-  for Ollama's HTTP API.
+- **No similarity cutoff:** hybrid always returns results, so the tool descriptions warn about weak matches.
+- Tests never need Ollama. They use the stored question vectors (`CachedQueryEmbedder`), `FakeEmbedder`, or `FakeOllama`,
+  which stands in for its HTTP API.
 
 ### Client isolation (the core invariant)
 
@@ -99,8 +100,8 @@ of the heading (`get_runbook_section` matches exact slug, then substring). All d
 
 `tests/RunbookMcp.Tests/golden-questions.json` lists `{client, kind: "ticket"|"runbook", wording: "close"|"reworded", question, expected}`.
 `GoldenQuestionTests` compares keyword, embeddings-only and hybrid search, and fails if hit@3 for keyword or hybrid drops
-below `MinimumHitAt3` (0.85). `Keyword_baseline_matches_the_published_results` pins the v0.1.0 keyword numbers; if they
-change on purpose, update the test and the README table together. When changing tokenizer, boosting or
+below `MinimumHitAt3` (0.85). `Keyword_baseline_matches_the_published_results` and
+`Embedding_results_match_the_published_results` pin the published hit@1; if they change on purpose, update the tests and the README table together. When changing tokenizer, boosting or
 ranking, run tests with the detailed logger and compare hit@1/hit@3/hit@5; when adding demo data, add golden questions for it.
 Raise the threshold as search improves rather than lowering it.
 
@@ -116,7 +117,7 @@ link to it from public files. Where it's available, treat it as the v1 plan, not
 
 ## Notes
 
-- `ModelContextProtocol` is pinned to an exact version so SDK releases can't break the build. The tests don't reference
-  the Server project, so after upgrading it, also run the server (e.g. with the MCP Inspector).
+- `ModelContextProtocol` is pinned to an exact version so SDK releases can't break the build. `ServerTests`
+  covers the search settings and tool errors but not the MCP protocol itself, so after upgrading it, also run the server (e.g. with the MCP Inspector).
 - Roadmap (README): HTTP transport, PSA/doc-tool connectors, pgvector storage for a later web app. Hybrid search keeps its
   vectors in memory on purpose: there are about 160.

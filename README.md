@@ -125,6 +125,10 @@ Then add `--SearchMode hybrid` to the server's arguments. For Claude Desktop:
 In hybrid mode the server won't start if Ollama or the model is missing. If Ollama stops later, searches return an
 error. They never switch to keyword search silently.
 
+Hybrid search always returns something, even when nothing fits: it ranks every document by similarity, with no cutoff.
+Keyword search returns only documents that share a word with the query. The tool descriptions tell the assistant to
+check that results fit the question.
+
 The `score` in search results only compares results within one search. Its scale differs between the modes: a good
 keyword match might score 10, while hybrid scores are around 0.03.
 
@@ -151,6 +155,8 @@ embeds what changed:
 ```bash
 dotnet run --project src/RunbookMcp.Cli -- embed
 ```
+
+If your data is in another folder, add `--DataPath <folder>` and run the command from this repo.
 
 If you forget, `dotnet test` fails and names what is out of date. If you use this with real client data, treat
 `embeddings.jsonl` as being as sensitive as the tickets it was made from.
@@ -197,13 +203,18 @@ How to read these numbers:
 
 | | Keyword | Hybrid |
 | --- | --- | --- |
-| Typical query (p50) | 0.011 ms | 11.2 ms |
-| Slow query (p95) | 0.039 ms | 15.3 ms |
-| Loading the data at startup | 26 ms | 38 ms |
+| Typical query (p50) | 0.011 ms | 11.5 ms |
+| Slow query (p95) | 0.039 ms | 17.2 ms |
+| First query after Ollama unloaded the model | same | 290 ms |
+| Loading the data at startup | 27 ms | 39 ms |
+| Checking Ollama at startup, model not loaded | none | 288 ms |
 | Memory for the loaded data | 0.6 MB | 1.6 MB |
 | Memory for the model, in Ollama | none | 321 MB |
+| Average results per question, out of 5 | 4.87 | 5.00 |
 
-Measured on an Apple M3. About 99% of a hybrid query is spent embedding the question. To measure it on your computer, run
+Measured on an Apple M3. About 99% of a hybrid query is spent embedding the question. By default, Ollama unloads a model
+after about 5 idle minutes, so occasional searches often take the slower time. The extra results are the weak matches
+described above, which the assistant has to filter out. To measure it on your computer, run
 `dotnet run -c Release --project src/RunbookMcp.Cli -- bench`.
 
 ## Roadmap
