@@ -9,18 +9,6 @@ public class HybridIndexTests
 
     private sealed record Doc(string Id, string Text, float[] Vector);
 
-    /// <summary>Returns the same vector for every query and counts the calls.</summary>
-    private sealed class FixedEmbedder(params float[] vector) : IQueryEmbedder
-    {
-        public int Calls { get; private set; }
-
-        public float[] EmbedQuery(string text)
-        {
-            Calls++;
-            return vector;
-        }
-    }
-
     private static HybridIndex<Doc> Index(IQueryEmbedder embedder, IEnumerable<Doc> docs, bool embeddingsOnly = false)
     {
         var options = new HybridSearchOptions(embedder, TwoDimensions) { EmbeddingsOnly = embeddingsOnly };
@@ -100,7 +88,7 @@ public class HybridIndexTests
         Doc embeddingWinner = new("ticket:B", "printer jam", [1, 0]);
         Doc[] docs = reverse ? [embeddingWinner, keywordWinner] : [keywordWinner, embeddingWinner];
 
-        var results = Index(new FixedEmbedder(1, 0), docs).Search("printer offline", 5);
+        var results = Index(new FakeEmbedder(1, 0), docs).Search("printer offline", 5);
 
         Assert.Equal(new[] { "ticket:B", "ticket:A" }, Ids(results));
     }
@@ -113,7 +101,7 @@ public class HybridIndexTests
     {
         var docs = order.Select(c => new Doc($"ticket:{c}", "printer offline", [1, 0]));
 
-        var results = Index(new FixedEmbedder(1, 0), docs).Search("printer", 5);
+        var results = Index(new FakeEmbedder(1, 0), docs).Search("printer", 5);
 
         Assert.Equal(new[] { "ticket:A", "ticket:B", "ticket:C" }, Ids(results));
     }
@@ -127,7 +115,7 @@ public class HybridIndexTests
             new("ticket:B", "old drawings", [1, 0])
         ];
 
-        var results = Index(new FixedEmbedder(1, 0), docs).Search("outdated blueprints", 5);
+        var results = Index(new FakeEmbedder(1, 0), docs).Search("outdated blueprints", 5);
 
         Assert.Equal(new[] { "ticket:B", "ticket:A" }, Ids(results));
         Assert.All(results, r => Assert.True(r.Score > 0));
@@ -142,7 +130,7 @@ public class HybridIndexTests
             new("ticket:B", "printer", [0.6f, 0.8f]),
             new("ticket:C", "something else", [1, 0])
         ];
-        var embedder = new FixedEmbedder(1, 0);
+        var embedder = new FakeEmbedder(1, 0);
 
         Assert.Equal(
             new[] { "ticket:C", "ticket:B", "ticket:A" },
@@ -166,7 +154,7 @@ public class HybridIndexTests
             new("ticket:D", "unrelated", [0, 1])
         ];
 
-        var results = Index(new FixedEmbedder(1, 0), docs).Search("printer offline again", 3);
+        var results = Index(new FakeEmbedder(1, 0), docs).Search("printer offline again", 3);
 
         Assert.Equal(new[] { "ticket:A", "ticket:B", "ticket:C" }, Ids(results));
         Assert.Equal(3, results.Select(r => r.Score).Distinct().Count());
@@ -178,20 +166,20 @@ public class HybridIndexTests
     [InlineData("printer", 0)]
     public void Nothing_to_search_for_returns_nothing_and_embeds_nothing(string query, int maxResults)
     {
-        var embedder = new FixedEmbedder(1, 0);
+        var embedder = new FakeEmbedder(1, 0);
         var index = Index(embedder, [new Doc("ticket:A", "printer", [1, 0])]);
 
         Assert.Empty(index.Search(query, maxResults));
-        Assert.Equal(0, embedder.Calls);
+        Assert.Empty(embedder.Queries);
     }
 
     [Fact]
     public void An_empty_index_returns_nothing_and_embeds_nothing()
     {
-        var embedder = new FixedEmbedder(1, 0);
+        var embedder = new FakeEmbedder(1, 0);
 
         Assert.Empty(Index(embedder, []).Search("printer", 5));
-        Assert.Equal(0, embedder.Calls);
+        Assert.Empty(embedder.Queries);
     }
 
     [Theory]
@@ -199,7 +187,7 @@ public class HybridIndexTests
     [InlineData(-1)]
     public void The_rrf_constant_must_be_positive(int k)
     {
-        var options = new HybridSearchOptions(new FixedEmbedder(1, 0), TwoDimensions) { RrfK = k };
+        var options = new HybridSearchOptions(new FakeEmbedder(1, 0), TwoDimensions) { RrfK = k };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new HybridIndex<Doc>(options, d => d.Vector, d => d.Id));
     }

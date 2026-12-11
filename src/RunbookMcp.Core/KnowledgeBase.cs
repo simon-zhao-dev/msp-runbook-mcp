@@ -24,7 +24,11 @@ public sealed partial class KnowledgeBase
 
     public IReadOnlyList<ClientInfo> Clients { get; }
 
-    public static KnowledgeBase Load(string dataRoot)
+    /// <summary>
+    /// Loads all clients. Without <paramref name="hybrid"/>, search uses keywords only. With it, every client must
+    /// have up-to-date stored vectors, or loading fails.
+    /// </summary>
+    public static KnowledgeBase Load(string dataRoot, HybridSearchOptions? hybrid = null)
     {
         var root = Path.GetFullPath(dataRoot);
         var clientsFile = Path.Combine(root, "clients.json");
@@ -47,7 +51,7 @@ public sealed partial class KnowledgeBase
             }
 
             var clientFolder = Path.Combine(root, "clients", info.Id);
-            partitions[info.Id] = ClientPartition.Load(info, clientFolder, root);
+            partitions[info.Id] = ClientPartition.Load(info, clientFolder, root, hybrid);
         }
 
         return new KnowledgeBase(partitions);
@@ -155,26 +159,90 @@ public sealed partial class KnowledgeBase
 /// <summary>One client's documents and search indexes. Nothing in here can see another client.</summary>
 public sealed class ClientPartition
 {
-    private ClientPartition(ClientInfo info)
+    public const string EmbeddingsFileName = "embeddings.jsonl";
+
+    private ClientPartition(
+        ClientInfo info,
+        Dictionary<string, Runbook> runbooks,
+        List<Ticket> tickets,
+        ISearchIndex<(Runbook Runbook, RunbookSection Section)> runbookIndex,
+        ISearchIndex<Ticket> ticketIndex)
     {
         Info = info;
+        Runbooks = runbooks;
+        Tickets = tickets;
+        RunbookIndex = runbookIndex;
+        TicketIndex = ticketIndex;
     }
 
     public ClientInfo Info { get; }
 
-    public Dictionary<string, Runbook> Runbooks { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, Runbook> Runbooks { get; }
 
-    public List<Ticket> Tickets { get; } = [];
+    public List<Ticket> Tickets { get; }
 
-    public ISearchIndex<(Runbook Runbook, RunbookSection Section)> RunbookIndex { get; } =
-        new Bm25Index<(Runbook Runbook, RunbookSection Section)>();
+    public ISearchIndex<(Runbook Runbook, RunbookSection Section)> RunbookIndex { get; }
 
-    public ISearchIndex<Ticket> TicketIndex { get; } = new Bm25Index<Ticket>();
+    public ISearchIndex<Ticket> TicketIndex { get; }
 
-    public static ClientPartition Load(ClientInfo info, string clientFolder, string dataRoot)
+    /// <summary>Everything of this client's that hybrid search needs a vector for.</summary>
+    public IReadOnlyList<EmbeddingItem> EmbeddingItems => GetEmbeddingItems(Runbooks.Values, Tickets);
+
+    public static ClientPartition Load(
+        ClientInfo info, string clientFolder, string dataRoot, HybridSearchOptions? hybrid = null)
     {
-        var partition = new ClientPartition(info);
+        var runbooks = LoadRunbooks(info, clientFolder, dataRoot);
+        var tickets = LoadTickets(info, clientFolder);
 
+        ISearchIndex<(Runbook Runbook, RunbookSection Section)> runbookIndex;
+        ISearchIndex<Ticket> ticketIndex;
+        if (hybrid is null)
+        {
+            runbookIndex = new Bm25Index<(Runbook Runbook, RunbookSection Section)>();
+            ticketIndex = new Bm25Index<Ticket>();
+        }
+        else
+        {
+            // Only this client's own file is opened, and its vectors only go into this client's indexes.
+            var cache = EmbeddingCache.Load(
+                Path.Combine(clientFolder, EmbeddingsFileName),
+                new EmbeddingCacheHeader(
+                    hybrid.Model.Name, hybrid.ModelDigest, hybrid.Model.Dimensions, hybrid.Model.DocumentPrefix),
+                GetEmbeddingItems(runbooks.Values, tickets));
+
+            runbookIndex = new HybridIndex<(Runbook Runbook, RunbookSection Section)>(
+                hybrid,
+                item => cache.VectorFor(EmbeddingItem.For(item.Runbook, item.Section)),
+                item => EmbeddingItem.For(item.Runbook, item.Section).Id);
+            ticketIndex = new HybridIndex<Ticket>(
+                hybrid,
+                ticket => cache.VectorFor(EmbeddingItem.For(ticket)),
+                ticket => EmbeddingItem.For(ticket).Id);
+        }
+
+        foreach (var runbook in runbooks.Values)
+        {
+            // Title and tags are repeated so matches there count for more than matches in body text.
+            var boost = $"{runbook.Title} {runbook.Title} {string.Join(' ', runbook.Tags)} {string.Join(' ', runbook.Tags)}";
+            foreach (var section in runbook.Sections)
+            {
+                runbookIndex.Add((runbook, section), $"{boost} {section.Heading} {section.Heading} {section.Text}");
+            }
+        }
+
+        foreach (var ticket in tickets)
+        {
+            ticketIndex.Add(
+                ticket,
+                $"{ticket.Title} {ticket.Title} {ticket.Category} {ticket.Description} {ticket.Resolution}");
+        }
+
+        return new ClientPartition(info, runbooks, tickets, runbookIndex, ticketIndex);
+    }
+
+    private static Dictionary<string, Runbook> LoadRunbooks(ClientInfo info, string clientFolder, string dataRoot)
+    {
+        var runbooks = new Dictionary<string, Runbook>(StringComparer.OrdinalIgnoreCase);
         var runbookFolder = Path.Combine(clientFolder, "runbooks");
         if (Directory.Exists(runbookFolder))
         {
@@ -182,34 +250,27 @@ public sealed class ClientPartition
             {
                 var relative = Path.GetRelativePath(dataRoot, file);
                 var runbook = RunbookParser.Parse(File.ReadAllText(file), info.Id, relative);
-                if (!partition.Runbooks.TryAdd(runbook.Id, runbook))
+                if (!runbooks.TryAdd(runbook.Id, runbook))
                 {
                     throw new FormatException($"Duplicate runbook ID '{runbook.Id}' for client '{info.Id}'.");
                 }
-
-                // Title and tags are repeated so matches there count for more than matches in body text.
-                var boost = $"{runbook.Title} {runbook.Title} {string.Join(' ', runbook.Tags)} {string.Join(' ', runbook.Tags)}";
-                foreach (var section in runbook.Sections)
-                {
-                    partition.RunbookIndex.Add(
-                        (runbook, section),
-                        $"{boost} {section.Heading} {section.Heading} {section.Text}");
-                }
             }
         }
 
-        var ticketFile = Path.Combine(clientFolder, "tickets.csv");
-        if (File.Exists(ticketFile))
-        {
-            foreach (var ticket in TicketCsvParser.Parse(File.ReadAllText(ticketFile), info.Id))
-            {
-                partition.Tickets.Add(ticket);
-                partition.TicketIndex.Add(
-                    ticket,
-                    $"{ticket.Title} {ticket.Title} {ticket.Category} {ticket.Description} {ticket.Resolution}");
-            }
-        }
-
-        return partition;
+        return runbooks;
     }
+
+    private static List<Ticket> LoadTickets(ClientInfo info, string clientFolder)
+    {
+        var ticketFile = Path.Combine(clientFolder, "tickets.csv");
+        return File.Exists(ticketFile)
+            ? TicketCsvParser.Parse(File.ReadAllText(ticketFile), info.Id).ToList()
+            : [];
+    }
+
+    private static List<EmbeddingItem> GetEmbeddingItems(IEnumerable<Runbook> runbooks, IEnumerable<Ticket> tickets) =>
+    [
+        .. runbooks.SelectMany(runbook => runbook.Sections.Select(section => EmbeddingItem.For(runbook, section))),
+        .. tickets.Select(EmbeddingItem.For)
+    ];
 }
