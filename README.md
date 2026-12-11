@@ -220,11 +220,17 @@ described above, which the assistant has to filter out. To measure it on your co
 ## Roadmap
 
 - [x] v1: keyword (BM25) search, client isolation, golden-question evaluation
-- [x] More clients and tickets in the demo data (5 clients, 99 tickets)
 - [x] v2: hybrid search with embeddings (in memory, cached for CI)
+- [ ] Exact-term question set (error codes, serial numbers, ticket IDs)
+
+Later, as part of a web app built on this core library:
+
 - [ ] HTTP transport for remote use
+- [ ] pgvector storage
+
+Maybe:
+
 - [ ] Connectors for MSP ticketing and documentation tools
-- [ ] pgvector storage, for the web app in project 2
 
 ## License
 

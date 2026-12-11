@@ -119,5 +119,5 @@ link to it from public files. Where it's available, treat it as the v1 plan, not
 
 - `ModelContextProtocol` is pinned to an exact version so SDK releases can't break the build. `ServerTests`
   covers the search settings and tool errors but not the MCP protocol itself, so after upgrading it, also run the server (e.g. with the MCP Inspector).
-- Roadmap (README): HTTP transport, PSA/doc-tool connectors, pgvector storage for a later web app. Hybrid search keeps its
+- Roadmap (README): an exact-term question set next; HTTP transport and pgvector with a later web app; connectors maybe. Hybrid search keeps its
   vectors in memory on purpose: there are about 160.
